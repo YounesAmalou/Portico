@@ -775,7 +775,7 @@ A Proxmox shell always runs as root inside the container, so `portico shell` ref
 | `forward.spec` | The forward in ssh's syntax (the argument of `-L`, `-R` or `-D`). For a saved container tunnel it holds the container's reference in place of the host (`127.0.0.1:8080:shop/api:80`) and is not what ssh is given; a started temporary container forward's holds the address it resolved to |
 | `forward.description` | The forward as Portico shows it; for a container tunnel `<listen> → <reference>:<port>` |
 | `status` | Below |
-| `warnings[]` | `kind` `unknown-host` (with `host`: the alias is no longer known), `collides-with` (with `tunnel`: another tunnel uses the same port) or `nothing-answers` (with `reference`, `port` and `reason`: a connection through a running container tunnel could not be opened, and `reason` is the last reason ssh logged, such as `Connection refused` or `Connection timed out`), and `message` |
+| `warnings[]` | `kind` `unknown-host` (with `host`: the alias is no longer known), `collides-with` (with `tunnel`: another tunnel uses the same port) or `nothing-answers` (with `reference`, `port` and `reason`: connections through a running container tunnel fail, as the last connection that ended shows, or as the start found when nothing listened yet and none has gone through since; `reason` is the reason ssh gave, such as `Connection refused` or `Connection timed out`), and `message` |
 
 | `status.state` | Further keys |
 |---|---|

@@ -375,7 +375,7 @@ impl App {
                     warnings.extend(answer_warning(
                         tunnel,
                         &status,
-                        connect_failure(&self.runtime.log(&tunnel.name)),
+                        self.connect_failure(&tunnel.name),
                         self.recorded_destination(&tunnel.name),
                     ));
                 }
@@ -447,7 +447,7 @@ impl App {
                 let refused = tunnel
                     .as_ref()
                     .filter(|tunnel| tunnel.container.is_some())
-                    .and_then(|_| connect_failure(&self.runtime.log(&name)));
+                    .and_then(|_| self.connect_failure(&name));
                 Some(Temporary {
                     name,
                     tunnel,
@@ -464,6 +464,16 @@ impl App {
 
     /// Where the running tunnel `name` connects to, as its record has it: for a saved
     /// container tunnel, the address its last start found.
+    /// Why connections through the container tunnel `name` fail now, from its log and the
+    /// failure its start's reach check recorded.
+    fn connect_failure(&self, name: &str) -> Option<String> {
+        let probe = match Record::read(&self.runtime.record(name)) {
+            Some(Record::Running(record)) => record.probe,
+            _ => None,
+        };
+        connect_failure(&self.runtime.log(name), probe.as_deref())
+    }
+
     fn recorded_destination(&self, name: &str) -> Option<Destination> {
         let Record::Running(record) = Record::read(&self.runtime.record(name))? else {
             return None;
@@ -527,6 +537,7 @@ impl App {
                 &tunnel.host,
                 &forward,
                 SSH_BACKGROUNDS,
+                tunnel.container.is_some(),
             ))
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect()
@@ -748,7 +759,7 @@ impl App {
         }
         // Nothing listening yet can fix itself (the app starts later), so the forward starts
         // with a warning; a connection nothing answers or no route reaches is refused.
-        let mut warning = None;
+        let (mut warning, mut probe) = (None, None);
         if let (Some(target), Some(destination)) = (&tunnel.container, &tunnel.forward.destination)
             && let Reach::Unreachable(reason) = probe_reach(
                 self.openssh.ssh_program(),
@@ -773,13 +784,16 @@ impl App {
                 &target.reference,
                 destination,
             ));
+            probe = Some(reason);
         }
-        Ok(match self.launch(tunnel, reaches, cancelled, in_tui)? {
-            StartOutcome::Started { pid, .. } if warning.is_some() => {
-                StartOutcome::Started { pid, warning }
-            }
-            outcome => outcome,
-        })
+        Ok(
+            match self.launch(tunnel, reaches, probe.as_deref(), cancelled, in_tui)? {
+                StartOutcome::Started { pid, .. } if warning.is_some() => {
+                    StartOutcome::Started { pid, warning }
+                }
+                outcome => outcome,
+            },
+        )
     }
 
     /// Runs the tunnel's ssh, waits for it to background itself (or, where ssh cannot, for its
@@ -791,10 +805,11 @@ impl App {
         &self,
         tunnel: &Tunnel,
         reaches: Option<&str>,
+        probe: Option<&str>,
         cancelled: Option<&AtomicBool>,
         in_tui: bool,
     ) -> Result<StartOutcome, AppError> {
-        let outcome = self.run_start(tunnel, reaches, cancelled, in_tui);
+        let outcome = self.run_start(tunnel, reaches, probe, cancelled, in_tui);
         if let Err(error) = &outcome
             && is_temporary(&tunnel.name)
         {
@@ -813,6 +828,7 @@ impl App {
         &self,
         tunnel: &Tunnel,
         reaches: Option<&str>,
+        probe: Option<&str>,
         cancelled: Option<&AtomicBool>,
         in_tui: bool,
     ) -> Result<StartOutcome, AppError> {
@@ -848,6 +864,7 @@ impl App {
                 &tunnel.host,
                 &tunnel.forward,
                 SSH_BACKGROUNDS,
+                tunnel.container.is_some(),
             ))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -895,7 +912,14 @@ impl App {
             {
                 // ssh keeps writing to its open file; the name is no longer needed.
                 let _ = Record::remove(&stderr_path);
-                return self.record_started(tunnel, reaches, &record_path, child.id(), start);
+                return self.record_started(
+                    tunnel,
+                    reaches,
+                    probe,
+                    &record_path,
+                    child.id(),
+                    start,
+                );
             }
             if timed_out {
                 end_tree(&mut child);
@@ -926,7 +950,7 @@ impl App {
         if status.success()
             && let Some((pid, start)) = self.proc.find_tunnel(&log, &uid, since)
         {
-            return self.record_started(tunnel, reaches, &record_path, pid, start);
+            return self.record_started(tunnel, reaches, probe, &record_path, pid, start);
         }
         let mut text = log_tail(&log, 200).join("\n");
         text.push('\n');
@@ -949,11 +973,12 @@ impl App {
     }
 
     /// Records that `tunnel`, reaching `reaches` when it is a temporary forward, runs as `pid`,
-    /// which started at `start`.
+    /// which started at `start`, with the failure its reach check found without stopping it.
     fn record_started(
         &self,
         tunnel: &Tunnel,
         reaches: Option<&str>,
+        probe: Option<&str>,
         record_path: &Path,
         pid: u32,
         start: u64,
@@ -967,6 +992,7 @@ impl App {
             forward: forward_text(&tunnel.forward),
             reaches: reaches.map(str::to_owned),
             container: container_text(tunnel),
+            probe: probe.map(str::to_owned),
         })
         .write(record_path)
         .map_err(runtime_error(record_path.to_path_buf()))?;
@@ -1583,6 +1609,7 @@ mod tests {
             forward: "-D 1080".into(),
             reaches: None,
             container: None,
+            probe: None,
         })
         .write(&record)
         .unwrap();

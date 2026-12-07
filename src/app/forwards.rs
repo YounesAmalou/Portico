@@ -1855,7 +1855,30 @@ exit 0
             ),
             other => panic!("expected Started, got {other:?}"),
         }
-        assert!(fixture.app.tunnel("api").unwrap().status.is_running());
+        let report = fixture.app.tunnel("api").unwrap();
+        assert!(report.status.is_running());
+        // The listing says so from the start, before any connection through the forward.
+        assert_eq!(
+            report.warnings,
+            vec![crate::domain::tunnel::TunnelWarning::NothingAnswers {
+                port: 80,
+                reference: "web".into(),
+                address: crate::domain::tunnel::Destination {
+                    host: "172.18.0.4".into(),
+                    port: 80,
+                },
+                reason: "Connection refused".into(),
+            }]
+        );
+        // Once a connection goes through, the app listens and the warning is gone.
+        let log = fixture.app.runtime.log("api");
+        let mut text = fs::read_to_string(&log).unwrap_or_default();
+        text.push_str(
+            "debug1: channel 2: new direct-tcpip [direct-tcpip] (inactive timeout: 0.000000)\n\
+             debug1: channel 2: free: direct-tcpip: listening port 1 for 172.18.0.4 port 80, nchannels 3\n",
+        );
+        fs::write(&log, text).unwrap();
+        assert!(fixture.app.tunnel("api").unwrap().warnings.is_empty());
     }
 
     #[cfg(target_os = "linux")]

@@ -1043,14 +1043,26 @@ pub struct TunnelReport {
 /// (`-f`) when `background`, with `-E <log>`; otherwise in the foreground with the log level
 /// raised to the lowest that logs the authentication, by which the start sees the forward come
 /// up (see `runtime::ready`), logging on standard error, which the caller sends to `log`, and
-/// naming `log` in a `LocalCommand` that never runs (`process::tunnel_marker`).
-pub fn start_args(log: &Path, host: &str, forward: &Forward, background: bool) -> Vec<OsString> {
+/// naming `log` in a `LocalCommand` that never runs (`process::tunnel_marker`). A forward to a
+/// container (`channels`) logs at `LogLevel=DEBUG1`, where each connection through it shows
+/// as a channel that fails or goes through (see `runtime::connect_failure`).
+pub fn start_args(
+    log: &Path,
+    host: &str,
+    forward: &Forward,
+    background: bool,
+    channels: bool,
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::new();
     if background {
         args.push("-f".into());
     }
     args.push("-N".into());
-    let verbose = (!background).then_some("LogLevel=VERBOSE");
+    let verbose = if channels {
+        Some("LogLevel=DEBUG1")
+    } else {
+        (!background).then_some("LogLevel=VERBOSE")
+    };
     for option in [
         "ExitOnForwardFailure=yes",
         "BatchMode=yes",
@@ -1699,7 +1711,7 @@ mod tests {
     #[test]
     fn start_args_are_the_documented_command_line() {
         let forward = local("127.0.0.1:5432:localhost:5432");
-        let args = start_args(Path::new("/run/t/db.log"), "prod-db", &forward, true);
+        let args = start_args(Path::new("/run/t/db.log"), "prod-db", &forward, true, false);
         let args: Vec<_> = args.iter().map(|arg| arg.to_str().unwrap()).collect();
         assert_eq!(
             args,
@@ -1730,7 +1742,7 @@ mod tests {
     fn start_args_without_background_drop_f_raise_log_level_and_mark_the_log() {
         let forward = local("127.0.0.1:5432:localhost:5432");
         let log = Path::new("/run/t/db.log");
-        let args = start_args(log, "prod-db", &forward, false);
+        let args = start_args(log, "prod-db", &forward, false, false);
         let args: Vec<_> = args.iter().map(|arg| arg.to_str().unwrap()).collect();
         assert_eq!(
             args,
@@ -1759,9 +1771,23 @@ mod tests {
             ]
         );
         // In the background, the list stays exactly as before (see the test above).
-        let background = start_args(log, "prod-db", &forward, true);
+        let background = start_args(log, "prod-db", &forward, true, false);
         assert_eq!(background[0], "-f");
         assert!(!background.iter().any(|arg| arg == "LogLevel=VERBOSE"));
+    }
+
+    #[test]
+    fn a_forward_to_a_container_logs_its_connections() {
+        let forward = local("127.0.0.1:5432:172.18.0.4:5432");
+        let log = Path::new("/run/t/db.log");
+        for background in [true, false] {
+            let args = start_args(log, "prod-db", &forward, background, true);
+            let level: Vec<_> = args
+                .iter()
+                .filter(|arg| arg.to_str().unwrap().starts_with("LogLevel="))
+                .collect();
+            assert_eq!(level, ["LogLevel=DEBUG1"], "background: {background}");
+        }
     }
 
     #[test]
