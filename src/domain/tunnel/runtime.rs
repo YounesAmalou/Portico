@@ -448,8 +448,15 @@ const OPEN_FAILED: &str = "open failed: ";
 pub fn connect_failure(log: &Path) -> Option<String> {
     log_tail(log, 200).iter().rev().find_map(|line| {
         line.split_once(CONNECT_FAILED)
-            .map(|(_, reason)| reason.trim().to_owned())
+            .map(|(_, reason)| super::printable(reason).trim().to_owned())
     })
+}
+
+/// The host an ssh line says it authenticated to: `Authenticated to <host> ([addr]:port) …`,
+/// or `Authenticated to <host> (via proxy) …` behind a jump host.
+pub fn authenticated_to(line: &str) -> Option<&str> {
+    let (_, rest) = line.split_once("Authenticated to ")?;
+    rest.split_whitespace().next()
 }
 
 /// The reason in an ssh line saying a channel could not be opened: what follows
@@ -1074,6 +1081,34 @@ mod tests {
             connect_failure(&log).as_deref(),
             Some("Connection timed out")
         );
+    }
+
+    #[test]
+    fn an_authentication_line_names_the_host() {
+        assert_eq!(
+            authenticated_to("Authenticated to prod.example ([192.0.2.1]:22) using \"publickey\"."),
+            Some("prod.example")
+        );
+        assert_eq!(
+            authenticated_to("Authenticated to prod.example (via proxy) using \"publickey\"."),
+            Some("prod.example")
+        );
+        assert_eq!(
+            authenticated_to("debug1: Authenticating to prod.example:22"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_failure_reason_in_the_log_is_made_printable() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("api.log");
+        fs::write(
+            &log,
+            "channel 2: open failed: connect failed: Connection\u{1b}[31m refused\n",
+        )
+        .unwrap();
+        assert!(!connect_failure(&log).unwrap().contains('\u{1b}'));
     }
 
     #[test]

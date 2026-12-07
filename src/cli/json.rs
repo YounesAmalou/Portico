@@ -943,8 +943,10 @@ mod tests {
         assert_eq!(results(started).1, ExitCode::FAILURE);
     }
 
+    /// `warning` is kept in `tunnel start --json` for compatibility (always `null` now that an
+    /// unreachable container refuses the start); the field still carries one when present.
     #[test]
-    fn a_start_result_carries_its_warning() {
+    fn a_start_result_carries_its_kept_warning_field() {
         let (_dir, app) = crate::cli::tunnels::tests::two_tunnels();
         let warned = start_result(
             &app,

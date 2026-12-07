@@ -1067,6 +1067,9 @@ pub fn reach_args(host: &str, destination: &Destination) -> Vec<OsString> {
         "ControlMaster=no",
         "ControlPath=none",
         "RemoteCommand=none",
+        "PermitLocalCommand=no",
+        "ForwardAgent=no",
+        "ForwardX11=no",
     ] {
         args.push("-o".into());
         args.push(option.into());
@@ -1076,6 +1079,17 @@ pub fn reach_args(host: &str, destination: &Destination) -> Vec<OsString> {
     args.push("--".into());
     args.push(host.into());
     args
+}
+
+/// The `hostname` of an effective configuration (`ssh -G` output): the name ssh logs when it
+/// has authenticated to the host (`Authenticated to <hostname> (…`).
+pub fn effective_hostname(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (key, value) = line.trim().split_once(char::is_whitespace)?;
+        key.eq_ignore_ascii_case("hostname")
+            .then(|| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    })
 }
 
 /// The arguments of `ssh -G` that check `forward` through `host` and list what it would bind.
@@ -1641,6 +1655,12 @@ mod tests {
                 "ControlPath=none",
                 "-o",
                 "RemoteCommand=none",
+                "-o",
+                "PermitLocalCommand=no",
+                "-o",
+                "ForwardAgent=no",
+                "-o",
+                "ForwardX11=no",
                 "-W",
                 "172.18.0.4:80",
                 "--",
@@ -1649,7 +1669,16 @@ mod tests {
             .map(OsString::from)
         );
         let v6 = reach_args("prod", &at("fd00::4", 5432));
-        assert_eq!(v6[10], OsString::from("[fd00::4]:5432"));
+        assert_eq!(v6[16], OsString::from("[fd00::4]:5432"));
+    }
+
+    #[test]
+    fn the_effective_config_gives_the_hostname() {
+        assert_eq!(
+            effective_hostname("user deploy\nHostName prod.example\nport 22\n").as_deref(),
+            Some("prod.example")
+        );
+        assert_eq!(effective_hostname("user deploy\nport 22\n"), None);
     }
 
     #[test]

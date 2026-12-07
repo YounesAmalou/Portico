@@ -449,7 +449,7 @@ if [ "$1" = -G ]; then
 fi
 if [ "$1" = -vv ]; then
   if [ -f '{probe}' ]; then . '{probe}'; fi
-  printf 'Authenticated to prod.example ([192.0.2.1]:22) using "publickey".\n' >&2
+  printf 'Authenticated to resolved.example ([192.0.2.1]:22) using "publickey".\n' >&2
   printf 'debug2: channel 0: open confirm rwindow 0 rmax 32768\n' >&2
   exit 0
 fi

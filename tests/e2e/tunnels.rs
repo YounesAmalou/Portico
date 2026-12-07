@@ -652,7 +652,8 @@ fn a_container_tunnel_follows_its_container() {
     );
     let started = run_ok(&client, &["tunnel", "start", "api"]);
     assert!(started.contains("Started api"), "{started}");
-    assert!(!started.contains("nothing answers"), "{started}");
+    // A reachable container starts without a warning: the start checks the container first.
+    assert!(!started.contains("Warning"), "{started}");
     assert_eq!(read_byte(local), 1);
     let api = listed(&client, "api");
     assert_eq!(api["reaches"], "web on box", "{api}");

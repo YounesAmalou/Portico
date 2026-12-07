@@ -1437,7 +1437,7 @@ fn tunnel_start_refuses_a_container_the_host_cannot_reach() {
     with_container_tunnel(&env);
     std::fs::write(
         env.home().parent().unwrap().join("probe"),
-        "printf 'Authenticated to prod.example.\\n' >&2\nprintf 'channel 0: open failed: connect failed: No route to host\\n' >&2\nexit 255\n",
+        "printf 'Authenticated to resolved.example (via proxy) using publickey\\n' >&2\nprintf 'channel 0: open failed: connect failed: No route to host\\n' >&2\nexit 255\n",
     )
     .unwrap();
     env.run(["tunnel", "start", "api"])

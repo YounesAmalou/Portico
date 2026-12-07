@@ -1804,7 +1804,7 @@ exit 0
         fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
         fs::write(
             fixture.dir.path().join("probe"),
-            "echo 'Authenticated to x.' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n",
+            "echo 'Authenticated to x ([192.0.2.1]:22) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n",
         )
         .unwrap();
         let name = "_web-80";

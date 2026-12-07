@@ -27,11 +27,11 @@ use crate::{
     domain::tunnel::{
         ContainerTarget, Destination, Forward, Kind, Tunnel, TunnelReport, TunnelStatus,
         TunnelWarning, TunnelsFile, addresses_overlap, check_args, collide, collisions,
-        is_temporary, listeners_in_effective_config, printable, reach_args,
+        effective_hostname, is_temporary, listeners_in_effective_config, printable, reach_args,
         runtime::{
-            Bind, Identity, READY_BOUND, Record, RunningRecord, authenticated, connect_failure,
-            find_in, listening, log_reason, log_tail, now, open_failure, ready, try_bind,
-            up_at_bound,
+            Bind, Identity, READY_BOUND, Record, RunningRecord, authenticated, authenticated_to,
+            connect_failure, find_in, listening, log_reason, log_tail, now, open_failure, ready,
+            try_bind, up_at_bound,
         },
         start_args, unreachable_explanation,
     },
@@ -750,6 +750,7 @@ impl App {
             && let Reach::Unreachable(reason) = probe_reach(
                 self.openssh.ssh_program(),
                 &tunnel.host,
+                effective_hostname(&effective).as_deref(),
                 destination,
                 REACH_WAIT,
                 cancelled,
@@ -1297,6 +1298,10 @@ impl App {
 /// TCP timeout, about two minutes.
 const REACH_WAIT: Duration = Duration::from_secs(5);
 
+/// How long a probe waits for ssh to authenticate to the host before it leaves the reach
+/// unknown and lets the start go on (which has its own bound).
+const PROBE_AUTH_BOUND: Duration = Duration::from_secs(10);
+
 /// How often a probe looks at ssh and the cancel flag between lines.
 const POLL: Duration = Duration::from_millis(20);
 
@@ -1316,14 +1321,19 @@ enum Reach {
 
 /// Whether `host` can open a connection to `destination`, asked with `ssh` itself
 /// ([`reach_args`]), so nothing more is needed on the host: ssh's log says whether the stdio
-/// channel opened or why it failed. Lines before ssh authenticated come from a ProxyJump
-/// child's own `-W` and do not count. Authenticated, ssh gets `wait` to say either;
-/// otherwise the connection is taken as dropped (`timed out`). An ssh that exits, or never
-/// authenticates within [`READY_BOUND`], leaves it unknown. `cancelled` ends ssh. ssh and what
-/// it started are ended on return.
+/// channel opened or why it failed.
+///
+/// Behind a ProxyJump, the jump's own ssh logs to the same stream, at the same level: its own
+/// authentication and its own `-W` channel. So a channel line counts only after ssh says it
+/// authenticated to `hostname`, the host's resolved name; without it, after the last
+/// authentication seen. Once so authenticated, ssh gets `wait` to say either; otherwise the
+/// connection is taken as dropped (`timed out`). An ssh that exits first, or does not
+/// authenticate within [`PROBE_AUTH_BOUND`], leaves it unknown. `cancelled` ends ssh. ssh and
+/// what it started are ended on return.
 fn probe_reach(
     ssh: &Path,
     host: &str,
+    hostname: Option<&str>,
     destination: &Destination,
     wait: Duration,
     cancelled: Option<&AtomicBool>,
@@ -1363,11 +1373,14 @@ fn probe_reach(
     let mut exited_at: Option<Instant> = None;
     let reach = loop {
         match lines.recv_timeout(POLL) {
-            Ok(line) if authenticated_at.is_none() => {
-                if line.contains("Authenticated to ") {
-                    authenticated_at = Some(Instant::now());
-                }
+            Ok(line)
+                if authenticated_to(&line).is_some_and(|to| {
+                    hostname.is_none_or(|hostname| to.eq_ignore_ascii_case(hostname))
+                }) =>
+            {
+                authenticated_at = Some(Instant::now());
             }
+            Ok(_) if authenticated_at.is_none() => {}
             Ok(line) if line.contains("channel 0: open confirm") => break Reach::Reachable,
             Ok(line) if line.contains("channel 0: open failed:") => {
                 break Reach::Unreachable(open_failure(&line).unwrap_or_default());
@@ -1377,7 +1390,8 @@ fn probe_reach(
             Err(mpsc::RecvTimeoutError::Disconnected) if exited_at.is_some() => {
                 break Reach::Unknown;
             }
-            Err(mpsc::RecvTimeoutError::Disconnected) => {}
+            // Closed, but ssh's exit is not seen yet.
+            Err(mpsc::RecvTimeoutError::Disconnected) => thread::sleep(POLL),
         }
         if cancelled.is_some_and(|cancelled| cancelled.load(Ordering::Relaxed)) {
             if exited_at.is_none() {
@@ -1389,15 +1403,21 @@ fn probe_reach(
             // What ssh wrote before it exited may still be on its way.
             Some(exited) if exited.elapsed() >= EXIT_GRACE => break Reach::Unknown,
             Some(_) => continue,
-            None if child.try_wait().map_err(io_error)?.is_some() => {
-                exited_at = Some(Instant::now());
-                continue;
-            }
-            None => {}
+            None => match child.try_wait() {
+                Ok(Some(_)) => {
+                    exited_at = Some(Instant::now());
+                    continue;
+                }
+                Ok(None) => {}
+                Err(source) => {
+                    end_tree(&mut child);
+                    return Err(io_error(source));
+                }
+            },
         }
         match authenticated_at {
             Some(at) if at.elapsed() >= wait => break Reach::Unreachable("timed out".into()),
-            None if spawned.elapsed() >= READY_BOUND => break Reach::Unknown,
+            None if spawned.elapsed() >= PROBE_AUTH_BOUND => break Reach::Unknown,
             _ => {}
         }
     };
@@ -2063,7 +2083,14 @@ exit 0
     fn reach(script: &str) -> (Result<Reach, OpenSshError>, Duration) {
         let (_dir, ssh) = fake_ssh(script);
         let started = Instant::now();
-        let reach = probe_reach(&ssh, "prod", &web(), Duration::from_millis(300), None);
+        let reach = probe_reach(
+            &ssh,
+            "prod",
+            Some("prod.example"),
+            &web(),
+            Duration::from_millis(300),
+            None,
+        );
         (reach, started.elapsed())
     }
 
@@ -2073,7 +2100,14 @@ exit 0
             "{AUTHENTICATED}echo 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2\nexec sleep 60\n"
         ));
         let started = Instant::now();
-        let reach = probe_reach(&ssh, "prod", &web(), Duration::from_secs(5), None);
+        let reach = probe_reach(
+            &ssh,
+            "prod",
+            Some("prod.example"),
+            &web(),
+            Duration::from_secs(5),
+            None,
+        );
         assert_eq!(reach.unwrap(), Reach::Reachable);
         assert!(
             started.elapsed() < Duration::from_secs(2),
@@ -2083,7 +2117,7 @@ exit 0
         let args = fs::read_to_string(ssh.parent().unwrap().join("args")).unwrap();
         assert_eq!(
             args.trim(),
-            "-vv -o BatchMode=yes -o ControlMaster=no -o ControlPath=none -o RemoteCommand=none -W 172.18.0.4:80 -- prod"
+            "-vv -o BatchMode=yes -o ControlMaster=no -o ControlPath=none -o RemoteCommand=none -o PermitLocalCommand=no -o ForwardAgent=no -o ForwardX11=no -W 172.18.0.4:80 -- prod"
         );
     }
 
@@ -2111,6 +2145,36 @@ exit 0
         let (reach, _) = reach(&format!(
             "echo 'channel 0: open failed: connect failed: Connection refused' >&2\n{AUTHENTICATED}echo 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2\nexec sleep 60\n"
         ));
+        assert_eq!(reach.unwrap(), Reach::Reachable);
+    }
+
+    const JUMP: &str = "echo 'Authenticated to jump.example ([192.0.2.9]:22) using \"publickey\".' >&2\necho 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2\n";
+
+    #[test]
+    fn behind_a_jump_host_only_the_targets_own_channel_counts() {
+        let (reach, _) = reach(&format!(
+            "{JUMP}echo 'Authenticated to prod.example (via proxy) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n"
+        ));
+        assert_eq!(
+            reach.unwrap(),
+            Reach::Unreachable("Connection refused".into())
+        );
+    }
+
+    #[test]
+    fn a_jump_hosts_lines_alone_leave_it_unknown() {
+        let (reach, _) = reach(&format!("{JUMP}exit 255\n"));
+        assert_eq!(reach.unwrap(), Reach::Unknown);
+    }
+
+    #[test]
+    fn without_the_hostname_the_last_authentication_counts() {
+        let (_dir, ssh) = fake_ssh(&format!(
+            "{JUMP}echo 'Authenticated to prod.example (via proxy) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n"
+        ));
+        let reach = probe_reach(&ssh, "prod", None, &web(), Duration::from_secs(5), None);
+        // The jump's own confirmation follows an authentication too: without the hostname it
+        // cannot be told apart.
         assert_eq!(reach.unwrap(), Reach::Reachable);
     }
 
@@ -2143,6 +2207,7 @@ exit 0
         let reach = probe_reach(
             &ssh,
             "prod",
+            Some("prod.example"),
             &web(),
             Duration::from_secs(5),
             Some(&cancelled),
