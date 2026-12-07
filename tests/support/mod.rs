@@ -425,8 +425,10 @@ fn shim_passes_arguments_and_exit_code() {
 /// background stand-in that carries them, as the real ssh's background process does (or, with
 /// `-N`, stays in the foreground authenticated), unless `fail-start` exists, when it fails as
 /// ssh would on a busy remote port, or `exit-after-auth`, when it does so half a second after
-/// authenticating. A start also appends `start-log`, when it exists, to its log. Any other call
-/// runs `remote-calls`' script when it exists, so a test can answer a remote command. Returns the log of the tunnel starts.
+/// authenticating. A start also appends `start-log`, when it exists, to its log. A reach probe
+/// (`-vv … -W`) runs `probe`'s script when it exists, and otherwise says it authenticated and
+/// the channel opened. Any other call runs `remote-calls`' script when it exists, so a test can
+/// answer a remote command. Returns the log of the tunnel starts.
 pub fn install_tunnel_ssh(env: &TestEnv) -> PathBuf {
     let log = env.home().parent().unwrap().join("ssh-calls");
     let fail = env.home().parent().unwrap().join("fail-start");
@@ -443,6 +445,12 @@ if [ "$1" = -G ]; then
     exit 255
   fi
   printf 'hostname resolved.example\nuser resolved\nport 22\n'
+  exit 0
+fi
+if [ "$1" = -vv ]; then
+  if [ -f '{probe}' ]; then . '{probe}'; fi
+  printf 'Authenticated to prod.example ([192.0.2.1]:22) using "publickey".\n' >&2
+  printf 'debug2: channel 0: open confirm rwindow 0 rmax 32768\n' >&2
   exit 0
 fi
 if [ "$1" = -f ] || [ "$1" = -N ]; then
@@ -491,6 +499,7 @@ exit 0
             fail = fail.display(),
             exit_after_auth = exit_after_auth.display(),
             start_log = start_log.display(),
+            probe = env.home().parent().unwrap().join("probe").display(),
             remote = env.home().parent().unwrap().join("remote-calls").display(),
             hold = hold_forward(),
         ),

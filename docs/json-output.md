@@ -775,7 +775,7 @@ A Proxmox shell always runs as root inside the container, so `portico shell` ref
 | `forward.spec` | The forward in ssh's syntax (the argument of `-L`, `-R` or `-D`). For a saved container tunnel it holds the container's reference in place of the host (`127.0.0.1:8080:shop/api:80`) and is not what ssh is given; a started temporary container forward's holds the address it resolved to |
 | `forward.description` | The forward as Portico shows it; for a container tunnel `<listen> → <reference>:<port>` |
 | `status` | Below |
-| `warnings[]` | `kind` `unknown-host` (with `host`: the alias is no longer known), `collides-with` (with `tunnel`: another tunnel uses the same port) or `nothing-answers` (with `reference` and `port`: a running container tunnel's container refused a connection to that port, as an app listening only on 127.0.0.1 inside its container does), and `message` |
+| `warnings[]` | `kind` `unknown-host` (with `host`: the alias is no longer known), `collides-with` (with `tunnel`: another tunnel uses the same port) or `nothing-answers` (with `reference`, `port` and `reason`: a connection through a running container tunnel could not be opened, and `reason` is the last reason ssh logged, such as `Connection refused` or `Connection timed out`), and `message` |
 
 | `status.state` | Further keys |
 |---|---|
@@ -909,7 +909,7 @@ A Proxmox shell always runs as root inside the container, so `portico shell` ref
 | `pid` | The ssh process for `started` and `already-running`, otherwise `null` |
 | `error` | An error object when `outcome` is `failed`, otherwise `null` |
 | `tunnel` | The tunnel's report after the action, or `null` when no tunnel has that name |
-| `warning` | `start` only: for `started`, a warning about the start as one line, such as the `nothing-answers` one (`started, but nothing answers on port 80 inside shop/api; …`); otherwise `null` |
+| `warning` | `start` only: kept for compatibility and always `null`. A container tunnel whose container the host cannot reach is refused before it starts, as a `failed` result |
 
 The exit status is 1 when any result failed. Once names are considered, every failure is a result, even an unreadable tunnels file: each name then fails with that message and `tunnel: null`, while `stop` still stops tunnels Portico has records of. The error document is only for a missing name and for failures before any name is considered. Starting a running tunnel or stopping a stopped one succeeds. On Windows, a Ctrl+C (SIGINT) or SIGTERM during `tunnel start` cancels the start under way: that name, and every name not yet started, fails with the message `SSH operation cancelled`. `stop --all` stops every running tunnel, and reports none when nothing runs:
 

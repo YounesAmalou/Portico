@@ -436,15 +436,29 @@ pub fn authenticated(log: &Path) -> bool {
     })
 }
 
-/// What ssh logs, at its default level, when the far side of a local forward refuses the
-/// connection: `channel 2: open failed: connect failed: Connection refused`.
-pub const NOTHING_ANSWERS_LOG: &str = "open failed: connect failed";
+/// What ssh logs, at its default level, when the far side of a local forward cannot be
+/// connected to: `channel 2: open failed: connect failed: Connection refused`.
+const CONNECT_FAILED: &str = "open failed: connect failed: ";
 
-/// Whether the tunnel's log says the far side refused a connection through it.
-pub fn nothing_answers(log: &Path) -> bool {
-    log_tail(log, 200)
-        .iter()
-        .any(|line| line.contains(NOTHING_ANSWERS_LOG))
+/// What ssh logs when it could not open a channel: `channel 0: open failed: <reason>`.
+const OPEN_FAILED: &str = "open failed: ";
+
+/// The reason of the last connection through the tunnel that its far side could not open, as
+/// its log gives it (`Connection refused`, `Connection timed out`).
+pub fn connect_failure(log: &Path) -> Option<String> {
+    log_tail(log, 200).iter().rev().find_map(|line| {
+        line.split_once(CONNECT_FAILED)
+            .map(|(_, reason)| reason.trim().to_owned())
+    })
+}
+
+/// The reason in an ssh line saying a channel could not be opened: what follows
+/// `connect failed: `, else what follows `open failed: `.
+pub fn open_failure(line: &str) -> Option<String> {
+    let (_, reason) = line
+        .split_once(CONNECT_FAILED)
+        .or_else(|| line.split_once(OPEN_FAILED))?;
+    Some(super::printable(reason).trim().to_owned())
 }
 
 /// The last line of a tunnel's log that says something, debug output left out.
@@ -1044,18 +1058,39 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_channel_in_the_log_means_nothing_answers() {
+    fn the_last_failed_channel_in_the_log_gives_the_reason() {
         let dir = tempfile::tempdir().unwrap();
         let log = dir.path().join("api.log");
-        assert!(!nothing_answers(&log));
+        assert_eq!(connect_failure(&log), None);
         fs::write(&log, "Authenticated to x.\n").unwrap();
-        assert!(!nothing_answers(&log));
+        assert_eq!(connect_failure(&log), None);
         fs::write(
             &log,
-            "Authenticated to x.\nchannel 2: open failed: connect failed: Connection refused\n",
+            "Authenticated to x.\nchannel 2: open failed: connect failed: Connection refused\n\
+             channel 3: open failed: connect failed: Connection timed out\n",
         )
         .unwrap();
-        assert!(nothing_answers(&log));
+        assert_eq!(
+            connect_failure(&log).as_deref(),
+            Some("Connection timed out")
+        );
+    }
+
+    #[test]
+    fn an_open_failure_line_gives_its_reason() {
+        assert_eq!(
+            open_failure("channel 0: open failed: connect failed: No route to host").as_deref(),
+            Some("No route to host")
+        );
+        assert_eq!(
+            open_failure("channel 0: open failed: administratively prohibited: open failed")
+                .as_deref(),
+            Some("administratively prohibited: open failed")
+        );
+        assert_eq!(
+            open_failure("debug2: channel 0: open confirm rwindow 0"),
+            None
+        );
     }
 
     #[test]

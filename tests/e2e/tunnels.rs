@@ -671,6 +671,43 @@ fn a_container_tunnel_follows_its_container() {
         assert_eq!(read_byte(local), 2);
     }
 
+    // Nothing listens on a port of the container: the host's ssh says so, and the start is
+    // refused before any forward runs.
+    let closed = free_port();
+    run_ok(
+        &client,
+        &[
+            "tunnel",
+            "add",
+            "closed",
+            "--on",
+            "box",
+            "--container",
+            "web",
+            "--backend",
+            "docker",
+            "--port",
+            &closed.to_string(),
+            "--local",
+            &free_port().to_string(),
+        ],
+    );
+    let refused = client.run(&["tunnel", "start", "closed"]);
+    assert!(!refused.status.success(), "{}", text(&refused));
+    let at = fs::read_to_string(&address).unwrap();
+    assert!(
+        text(&refused).contains(&format!(
+            "could not forward port {closed} of web: {at}:{closed} refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        )),
+        "{}",
+        text(&refused)
+    );
+    let listed_closed = listed(&client, "closed");
+    assert_ne!(
+        listed_closed["status"]["state"], "running",
+        "{listed_closed}"
+    );
+
     // The container is gone: the start is refused before ssh runs.
     let pid = pid_of(&client, "api");
     run_ok(&client, &["tunnel", "stop", "api"]);

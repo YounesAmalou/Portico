@@ -945,9 +945,43 @@ pub enum TunnelWarning {
     UnknownHost { host: String },
     /// Another saved tunnel uses the same port; only one of them can run at a time.
     CollidesWith { tunnel: String },
-    /// A running container forward whose log says the container refused a connection: nothing
-    /// listens on `port` at the address the forward reaches it.
-    NothingAnswers { port: u16, reference: String },
+    /// A running container forward whose log says a connection through it failed: ssh could
+    /// not open `address`, where it reaches `port` of `reference`, for `reason`, the last
+    /// reason the log gives (`Connection refused`, `Connection timed out`).
+    NothingAnswers {
+        port: u16,
+        reference: String,
+        address: Destination,
+        reason: String,
+    },
+}
+
+/// Why the host cannot open a connection to `address`, from the `reason` ssh gives
+/// (`Connection refused`, `Connection timed out`, `No route to host`, or Portico's own
+/// `timed out`): what follows `could not forward port … of …: ` in a refused start.
+pub fn unreachable_explanation(address: &Destination, reason: &str) -> String {
+    let socket = format!("{}:{}", bracketed(&address.host), address.port);
+    let lower = reason.to_ascii_lowercase();
+    if lower.contains("refused") {
+        format!(
+            "{socket} refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        )
+    } else if lower.contains("timed out") {
+        format!(
+            "{socket} did not answer; a firewall on the host or the container may be dropping the connection"
+        )
+    } else if [
+        "no route to host",
+        "network is unreachable",
+        "host is unreachable",
+    ]
+    .iter()
+    .any(|text| lower.contains(text))
+    {
+        format!("the host has no route to {}", address.host)
+    } else {
+        format!("{socket}: {reason}")
+    }
 }
 
 impl fmt::Display for TunnelWarning {
@@ -963,9 +997,15 @@ impl fmt::Display for TunnelWarning {
                 formatter,
                 "uses the same port as tunnel {tunnel}; only one of them can run at a time"
             ),
-            Self::NothingAnswers { port, reference } => write!(
+            Self::NothingAnswers {
+                port,
+                reference,
+                address,
+                reason,
+            } => write!(
                 formatter,
-                "started, but nothing answers on port {port} inside {reference}; an app that listens only on 127.0.0.1 inside its container cannot be reached"
+                "connections to port {port} of {reference} fail: {}",
+                unreachable_explanation(address, reason)
             ),
         }
     }
@@ -1012,6 +1052,27 @@ pub fn start_args(log: &Path, host: &str, forward: &Forward, background: bool) -
     args.extend(crate::platform::process::tunnel_marker(log, background));
     args.push(forward.kind.flag().into());
     args.push(forward.spec().into());
+    args.push("--".into());
+    args.push(host.into());
+    args
+}
+
+/// The `ssh` arguments that check `host` can open a connection to `destination` before a
+/// container forward starts: a `-W` stdio forward, logged at the level that shows the
+/// authentication and the channel opening or failing (`channel 0: open confirm`).
+pub fn reach_args(host: &str, destination: &Destination) -> Vec<OsString> {
+    let mut args: Vec<OsString> = vec!["-vv".into()];
+    for option in [
+        "BatchMode=yes",
+        "ControlMaster=no",
+        "ControlPath=none",
+        "RemoteCommand=none",
+    ] {
+        args.push("-o".into());
+        args.push(option.into());
+    }
+    args.push("-W".into());
+    args.push(format!("{}:{}", bracketed(&destination.host), destination.port).into());
     args.push("--".into());
     args.push(host.into());
     args
@@ -1274,15 +1335,93 @@ mod tests {
         }
     }
 
+    fn at(host: &str, port: u16) -> Destination {
+        Destination {
+            host: host.into(),
+            port,
+        }
+    }
+
     #[test]
-    fn nothing_answers_names_the_port_and_the_container() {
+    fn a_refused_connection_says_nothing_listens() {
+        let explained = unreachable_explanation(&at("172.18.0.4", 80), "Connection refused");
+        assert_eq!(
+            explained,
+            "172.18.0.4:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("172.18.0.4", 80), "connection REFUSED"),
+            explained
+        );
+    }
+
+    #[test]
+    fn a_timeout_suggests_a_firewall() {
+        let expected = "10.0.0.5:5432 did not answer; a firewall on the host or the container may be dropping the connection";
+        for reason in ["timed out", "Connection timed out", "connection Timed Out"] {
+            assert_eq!(
+                unreachable_explanation(&at("10.0.0.5", 5432), reason),
+                expected,
+                "{reason}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_route_names_the_address_alone() {
+        for reason in [
+            "No route to host",
+            "Network is unreachable",
+            "Host is unreachable",
+            "no route to host",
+        ] {
+            assert_eq!(
+                unreachable_explanation(&at("10.0.0.5", 5432), reason),
+                "the host has no route to 10.0.0.5",
+                "{reason}"
+            );
+        }
+    }
+
+    #[test]
+    fn any_other_reason_is_given_as_is() {
+        assert_eq!(
+            unreachable_explanation(&at("10.0.0.5", 5432), "administratively prohibited"),
+            "10.0.0.5:5432: administratively prohibited"
+        );
+    }
+
+    #[test]
+    fn an_ipv6_address_is_bracketed_with_its_port() {
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "Connection refused"),
+            "[fd00::4]:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "timed out"),
+            "[fd00::4]:80 did not answer; a firewall on the host or the container may be dropping the connection"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "odd"),
+            "[fd00::4]:80: odd"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "No route to host"),
+            "the host has no route to fd00::4"
+        );
+    }
+
+    #[test]
+    fn nothing_answers_says_connections_fail_and_why() {
         let warning = TunnelWarning::NothingAnswers {
             port: 80,
             reference: "web".into(),
+            address: at("172.18.0.4", 80),
+            reason: "Connection timed out".into(),
         };
         assert_eq!(
             warning.to_string(),
-            "started, but nothing answers on port 80 inside web; an app that listens only on 127.0.0.1 inside its container cannot be reached"
+            "connections to port 80 of web fail: 172.18.0.4:80 did not answer; a firewall on the host or the container may be dropping the connection"
         );
     }
 
@@ -1485,6 +1624,32 @@ mod tests {
             .name(),
             "port-in-use"
         );
+    }
+
+    #[test]
+    fn reach_args_open_a_stdio_forward_to_the_destination() {
+        let args = reach_args("prod", &at("172.18.0.4", 80));
+        assert_eq!(
+            args,
+            [
+                "-vv",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ControlMaster=no",
+                "-o",
+                "ControlPath=none",
+                "-o",
+                "RemoteCommand=none",
+                "-W",
+                "172.18.0.4:80",
+                "--",
+                "prod"
+            ]
+            .map(OsString::from)
+        );
+        let v6 = reach_args("prod", &at("fd00::4", 5432));
+        assert_eq!(v6[10], OsString::from("[fd00::4]:5432"));
     }
 
     #[test]

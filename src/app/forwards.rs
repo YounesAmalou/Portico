@@ -664,9 +664,10 @@ LISTEN 0 244 [::1]:5432 [::]:*\n";
 
     /// An app with the host `prod` whose `ssh` is a fake: `-G` answers like OpenSSH, a tunnel
     /// start (`-f`) logs its arguments to `starts` and leaves a background stand-in that
-    /// carries them, as ssh's background process does (and when `refuse` exists, logs a
-    /// refused channel as ssh does when nothing answers); any other call logs its remote
-    /// command to `remote` and sources `behaviour` when it exists.
+    /// carries them, as ssh's background process does; a reach probe (`-vv … -W`) logs its
+    /// arguments to `probes` and sources `probe` when it exists, else says the channel opened;
+    /// any other call logs its remote command to `remote` and sources `behaviour` when it
+    /// exists.
     struct Fixture {
         dir: TempDir,
         app: App,
@@ -681,15 +682,15 @@ LISTEN 0 244 [::1]:5432 [::]:*\n";
             &format!(
                 r#"#!/bin/sh
 if [ "$1" = -G ]; then printf 'hostname x\nport 22\n'; exit 0; fi
+if [ "$1" = -vv ]; then
+  printf '%s\n' "$*" >> '{probes}'
+  if [ -f '{probe}' ]; then . '{probe}'; fi
+  echo 'Authenticated to x ([192.0.2.1]:22) using "publickey".' >&2
+  echo 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2
+  exec sleep 60
+fi
 if [ "$1" = -f ]; then
   printf '%s\n' "$*" >> '{starts}'
-  if [ -f '{refuse}' ]; then
-    prev=
-    for arg do
-      [ "$prev" = -E ] && echo 'channel 2: open failed: connect failed: Connection refused' >> "$arg"
-      prev=$arg
-    done
-  fi
   setsid sh -c 'sleep 60; exit 0' sh "$@" </dev/null >/dev/null 2>&1 &
   exit 0
 fi
@@ -701,7 +702,8 @@ exit 0
                 starts = base.join("starts").display(),
                 remote = base.join("remote").display(),
                 behaviour = base.join("behaviour").display(),
-                refuse = base.join("refuse").display(),
+                probes = base.join("probes").display(),
+                probe = base.join("probe").display(),
             ),
         );
         fs::create_dir_all(base.join("home/.ssh")).unwrap();
@@ -749,6 +751,15 @@ exit 0
                 base.join("ps").display(),
                 base.join("inspect").display()
             ));
+        }
+
+        /// Makes the reach probe authenticate, then neither open the channel nor fail it.
+        fn silent_container(&self) {
+            fs::write(
+                self.dir.path().join("probe"),
+                "echo 'Authenticated to x ([192.0.2.1]:22) using \"publickey\".' >&2\nexec sleep 60\n",
+            )
+            .unwrap();
         }
 
         fn read(&self, name: &str) -> String {
@@ -1549,6 +1560,11 @@ exit 0
             "{}",
             fixture.read("starts")
         );
+        assert!(
+            fixture.read("probes").contains("-W 172.18.0.4:80 -- prod"),
+            "{}",
+            fixture.read("probes")
+        );
         let report = fixture.app.tunnel("api").unwrap();
         assert_eq!(report.reaches, "web on prod");
         assert!(report.warnings.is_empty(), "{:?}", report.warnings);
@@ -1729,33 +1745,136 @@ exit 0
         assert_eq!(fixture.read("starts"), "");
     }
 
-    #[cfg(target_os = "linux")]
+    const TIMED_OUT: &str = "could not forward port 80 of web: 172.18.0.4:80 did not answer; a firewall on the host or the container may be dropping the connection";
+
     #[test]
-    fn a_container_that_refuses_the_test_connection_starts_with_a_warning() {
+    fn a_container_the_host_cannot_reach_is_refused_and_leaves_no_record() {
         let fixture = fixture();
         fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
-        fs::write(fixture.dir.path().join("refuse"), "").unwrap();
+        fixture.silent_container();
         add_container_tunnel(&fixture.app, "web", free_port());
-        let warning = "started, but nothing answers on port 80 inside web; an app that listens only on 127.0.0.1 inside its container cannot be reached";
 
-        let outcome = fixture.app.start_tunnel("api", None, false).unwrap();
+        let refused = fixture.app.start_tunnel("api", None, false);
 
-        match outcome {
-            StartOutcome::Started {
-                warning: Some(text),
-                ..
-            } => assert_eq!(text, warning),
-            other => panic!("expected a warning, got {other:?}"),
+        match refused {
+            Err(AppError::Tunnel(refusal @ TunnelRefusal::CannotForward { .. })) => {
+                assert_eq!(refusal.to_string(), TIMED_OUT)
+            }
+            other => panic!("expected CannotForward, got {other:?}"),
         }
+        assert!(
+            fixture.read("probes").contains("-W 172.18.0.4:80 -- prod"),
+            "{}",
+            fixture.read("probes")
+        );
+        assert_eq!(fixture.read("starts"), "");
+        assert!(!fixture.app.runtime.record("api").exists());
+        assert!(!fixture.app.tunnel("api").unwrap().status.is_running());
+    }
+
+    #[test]
+    fn a_quick_forward_to_a_container_the_host_cannot_reach_leaves_nothing() {
+        let fixture = fixture();
+        fixture.silent_container();
+        let web = ForwardTarget::Container {
+            target: Target::Host("prod".into()),
+            backend: BackendId::Docker,
+            container: container("web", ""),
+            via: None,
+        };
+        fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
+
+        let refused = fixture
+            .app
+            .quick_forward(&web, None, 80, Some(free_port()), None, false);
+
+        match refused {
+            Err(AppError::Tunnel(refusal @ TunnelRefusal::CannotForward { .. })) => {
+                assert_eq!(refusal.to_string(), TIMED_OUT)
+            }
+            other => panic!("expected CannotForward, got {other:?}"),
+        }
+        assert_eq!(fixture.read("starts"), "");
+        assert!(fixture.app.tunnels().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_refused_restart_of_a_failed_container_forward_keeps_its_record() {
+        let fixture = fixture();
+        fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
+        fs::write(
+            fixture.dir.path().join("probe"),
+            "echo 'Authenticated to x.' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n",
+        )
+        .unwrap();
+        let name = "_web-80";
+        let path = fixture.app.runtime.record(name);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        Record::Failed {
+            reason: "the network dropped".into(),
+            exit: Some(255),
+            finished: 1,
+            host: Some("prod".into()),
+            forward: Some(format!("-L 127.0.0.1:{}:172.18.0.4:80", free_port())),
+            reaches: Some("web on prod".into()),
+            container: Some("docker web 80".into()),
+        }
+        .write(&path)
+        .unwrap();
+
+        let refused = fixture.app.start_tunnel(name, None, false);
+
+        match refused {
+            Err(AppError::Tunnel(refusal @ TunnelRefusal::CannotForward { .. })) => assert_eq!(
+                refusal.to_string(),
+                "could not forward port 80 of web: 172.18.0.4:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+            ),
+            other => panic!("expected CannotForward, got {other:?}"),
+        }
+        assert_eq!(fixture.read("starts"), "");
+        assert!(
+            matches!(Record::read(&path), Some(Record::Failed { reason, .. }) if reason == "the network dropped")
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_running_container_tunnel_whose_connections_fail_is_flagged_with_the_reason() {
+        let fixture = fixture();
+        fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
+        add_container_tunnel(&fixture.app, "web", free_port());
+        let outcome = fixture.app.start_tunnel("api", None, false).unwrap();
+        assert!(
+            matches!(outcome, StartOutcome::Started { warning: None, .. }),
+            "{outcome:?}"
+        );
+        assert!(fixture.app.tunnel("api").unwrap().warnings.is_empty());
+
+        // The container became unreachable after the start.
+        fs::write(
+            fixture.app.runtime.log("api"),
+            "channel 2: open failed: connect failed: Connection refused\n\
+             channel 3: open failed: connect failed: Connection timed out\n",
+        )
+        .unwrap();
+
         let report = fixture.app.tunnel("api").unwrap();
         assert_eq!(
             report.warnings,
             vec![crate::domain::tunnel::TunnelWarning::NothingAnswers {
                 port: 80,
-                reference: "web".into()
+                reference: "web".into(),
+                address: Destination {
+                    host: "172.18.0.4".into(),
+                    port: 80
+                },
+                reason: "Connection timed out".into(),
             }]
         );
-        assert_eq!(report.warnings[0].to_string(), warning);
+        assert_eq!(
+            report.warnings[0].to_string(),
+            "connections to port 80 of web fail: 172.18.0.4:80 did not answer; a firewall on the host or the container may be dropping the connection"
+        );
     }
 
     /// A quick forward to port 80 of Compose service `shop/api`, whose one replica is at
