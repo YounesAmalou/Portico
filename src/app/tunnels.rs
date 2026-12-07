@@ -27,7 +27,8 @@ use crate::{
     domain::tunnel::{
         ContainerTarget, Destination, Forward, Kind, Tunnel, TunnelReport, TunnelStatus,
         TunnelWarning, TunnelsFile, addresses_overlap, check_args, collide, collisions,
-        effective_hostname, is_temporary, listeners_in_effective_config, printable, reach_args,
+        effective_hostname, is_temporary, listeners_in_effective_config, not_listening_warning,
+        printable, reach_args, refused,
         runtime::{
             Bind, Identity, READY_BOUND, Record, RunningRecord, authenticated, authenticated_to,
             connect_failure, find_in, listening, log_reason, log_tail, now, open_failure, ready,
@@ -119,7 +120,7 @@ pub enum TunnelRefusal {
     #[error("could not find where {label} can be reached: {reason}")]
     ReachFailed { label: String, reason: String },
     /// The host cannot open a connection to `address`, where a container forward reaches
-    /// `port` of `reference`, for `reason` (`Connection refused`, `timed out`): checked before
+    /// `port` of `reference`, for `reason` (`timed out`, `No route to host`): checked before
     /// the forward starts.
     #[error(
         "could not forward port {port} of {reference}: {}",
@@ -160,8 +161,7 @@ pub struct TunnelChanges {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StartOutcome {
-    /// `warning` is always `None`: a container forward whose target cannot be reached is
-    /// refused before it starts. It stays for `tunnel start --json`, which shows it.
+    /// `warning` says a container forward started while nothing listens on its port yet.
     Started {
         pid: u32,
         warning: Option<String>,
@@ -746,6 +746,9 @@ impl App {
                 Bind::Denied => return Err(TunnelRefusal::Denied { address, port }.into()),
             }
         }
+        // Nothing listening yet can fix itself (the app starts later), so the forward starts
+        // with a warning; a connection nothing answers or no route reaches is refused.
+        let mut warning = None;
         if let (Some(target), Some(destination)) = (&tunnel.container, &tunnel.forward.destination)
             && let Reach::Unreachable(reason) = probe_reach(
                 self.openssh.ssh_program(),
@@ -756,15 +759,27 @@ impl App {
                 cancelled,
             )?
         {
-            return Err(TunnelRefusal::CannotForward {
-                port: target.port,
-                reference: target.reference.clone(),
-                address: destination.clone(),
-                reason,
+            if !refused(&reason) {
+                return Err(TunnelRefusal::CannotForward {
+                    port: target.port,
+                    reference: target.reference.clone(),
+                    address: destination.clone(),
+                    reason,
+                }
+                .into());
             }
-            .into());
+            warning = Some(not_listening_warning(
+                target.port,
+                &target.reference,
+                destination,
+            ));
         }
-        self.launch(tunnel, reaches, cancelled, in_tui)
+        Ok(match self.launch(tunnel, reaches, cancelled, in_tui)? {
+            StartOutcome::Started { pid, .. } if warning.is_some() => {
+                StartOutcome::Started { pid, warning }
+            }
+            outcome => outcome,
+        })
     }
 
     /// Runs the tunnel's ssh, waits for it to background itself (or, where ssh cannot, for its

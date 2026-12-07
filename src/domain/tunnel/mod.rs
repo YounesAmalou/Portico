@@ -984,6 +984,21 @@ pub fn unreachable_explanation(address: &Destination, reason: &str) -> String {
     }
 }
 
+/// Whether `reason` says the host reached the address but nothing listens on the port: the
+/// one failure that can fix itself, once the app starts listening.
+pub fn refused(reason: &str) -> bool {
+    reason.to_ascii_lowercase().contains("refused")
+}
+
+/// The warning of a container forward started while nothing listens on its port yet.
+pub fn not_listening_warning(port: u16, reference: &str, address: &Destination) -> String {
+    format!(
+        "nothing listens on port {port} of {reference} yet ({}:{} refused the connection); connections fail until it does (an app that listens only on 127.0.0.1 inside its container cannot be reached)",
+        bracketed(&address.host),
+        address.port
+    )
+}
+
 impl fmt::Display for TunnelWarning {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -1787,5 +1802,29 @@ mod tests {
         );
         assert_eq!(saved_name_for("_w-80"), "w-80");
         assert_eq!(saved_name_for("w-80"), "w-80");
+    }
+    #[test]
+    fn only_a_refused_connection_can_fix_itself() {
+        assert!(refused("Connection refused"));
+        assert!(!refused("timed out"));
+        assert!(!refused("Connection timed out"));
+        assert!(!refused("No route to host"));
+    }
+
+    #[test]
+    fn the_not_listening_warning_names_the_port_and_brackets_ipv6() {
+        let v4 = Destination {
+            host: "172.18.0.4".into(),
+            port: 80,
+        };
+        assert_eq!(
+            not_listening_warning(80, "web", &v4),
+            "nothing listens on port 80 of web yet (172.18.0.4:80 refused the connection); connections fail until it does (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        );
+        let v6 = Destination {
+            host: "fd00::4".into(),
+            port: 80,
+        };
+        assert!(not_listening_warning(80, "web", &v6).contains("([fd00::4]:80 refused"));
     }
 }

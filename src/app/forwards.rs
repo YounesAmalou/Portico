@@ -1802,11 +1802,7 @@ exit 0
     fn a_refused_restart_of_a_failed_container_forward_keeps_its_record() {
         let fixture = fixture();
         fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
-        fs::write(
-            fixture.dir.path().join("probe"),
-            "echo 'Authenticated to x ([192.0.2.1]:22) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n",
-        )
-        .unwrap();
+        fixture.silent_container();
         let name = "_web-80";
         let path = fixture.app.runtime.record(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -1825,16 +1821,41 @@ exit 0
         let refused = fixture.app.start_tunnel(name, None, false);
 
         match refused {
-            Err(AppError::Tunnel(refusal @ TunnelRefusal::CannotForward { .. })) => assert_eq!(
-                refusal.to_string(),
-                "could not forward port 80 of web: 172.18.0.4:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
-            ),
+            Err(AppError::Tunnel(refusal @ TunnelRefusal::CannotForward { .. })) => {
+                assert_eq!(refusal.to_string(), TIMED_OUT)
+            }
             other => panic!("expected CannotForward, got {other:?}"),
         }
         assert_eq!(fixture.read("starts"), "");
         assert!(
             matches!(Record::read(&path), Some(Record::Failed { reason, .. }) if reason == "the network dropped")
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_container_port_nothing_listens_on_yet_starts_with_a_warning() {
+        let fixture = fixture();
+        fixture.docker(&[ps_line("web", None)], &inspect_at("172.18.0.4"));
+        fs::write(
+            fixture.dir.path().join("probe"),
+            "echo 'Authenticated to x ([192.0.2.1]:22) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n",
+        )
+        .unwrap();
+        add_container_tunnel(&fixture.app, "web", free_port());
+
+        let outcome = fixture.app.start_tunnel("api", None, false).unwrap();
+
+        match outcome {
+            StartOutcome::Started { warning, .. } => assert_eq!(
+                warning.as_deref(),
+                Some(
+                    "nothing listens on port 80 of web yet (172.18.0.4:80 refused the connection); connections fail until it does (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+                )
+            ),
+            other => panic!("expected Started, got {other:?}"),
+        }
+        assert!(fixture.app.tunnel("api").unwrap().status.is_running());
     }
 
     #[cfg(target_os = "linux")]
