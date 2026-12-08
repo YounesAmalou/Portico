@@ -791,16 +791,18 @@ mod tests {
     #[test]
     fn a_local_docker_that_cannot_be_spawned_is_not_installed() {
         let fixture = fixture();
-        let app = App::new(
-            ManagedStore::new(ConfigPaths::from_home(fixture.dir.path())),
-            OpenSsh::new(fixture.path("ssh"), fixture.path("terminal")),
-        )
-        .with_container_programs(ContainerPrograms {
-            docker: fixture.path("missing-docker"),
-            ..ContainerPrograms::default()
-        });
+        // Every backend's first program is missing, so the real Podman or Proxmox tools of
+        // the machine running the tests are never reached.
+        for name in ["docker", "sh", "podman", "pct"] {
+            crate::test_executable::remove_executable(fixture.path(name));
+        }
 
-        let issue = docker_issue(app.containers(&Target::Local, &backend::AUTOMATIC, false, None));
+        let issue = docker_issue(fixture.app.containers(
+            &Target::Local,
+            &backend::AUTOMATIC,
+            false,
+            None,
+        ));
 
         assert_eq!(issue.problem, Problem::NotInstalled);
         assert_eq!(

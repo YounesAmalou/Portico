@@ -25,6 +25,8 @@ pub struct TestEnv {
     _dir: TempDir,
     home: PathBuf,
     bin: PathBuf,
+    /// Whether Portico waits long for a launcher (see [`TestEnv::launch_grace`]).
+    long_launch_grace: std::sync::atomic::AtomicBool,
 }
 
 pub struct RunResult(pub Output);
@@ -67,6 +69,7 @@ impl TestEnv {
             _dir: dir,
             home,
             bin,
+            long_launch_grace: std::sync::atomic::AtomicBool::new(true),
         }
     }
 
@@ -181,7 +184,23 @@ impl TestEnv {
                 Some(exe(self.bin.join("xdg-terminal-exec"))),
             ),
             ("TERM_PROGRAM", None),
+            ("PORTICO_LAUNCH_GRACE_MS", self.launch_grace()),
         ]
+    }
+
+    /// How long Portico waits for a launcher to fail. A fake launcher starts through a shell,
+    /// which a loaded CI runner (Windows above all) may take longer than Portico's own grace
+    /// to start, so by default a fake that fails is always seen failing.
+    fn launch_grace(&self) -> Option<PathBuf> {
+        self.long_launch_grace
+            .load(std::sync::atomic::Ordering::Relaxed)
+            .then(|| PathBuf::from("20000"))
+    }
+
+    /// Keeps Portico's own launch grace, for a test of a launcher that stays running.
+    pub fn use_real_launch_grace(&self) {
+        self.long_launch_grace
+            .store(false, std::sync::atomic::Ordering::Relaxed);
     }
 
     /// `PATH` with the fake programs first.

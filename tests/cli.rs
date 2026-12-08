@@ -213,6 +213,7 @@ fn new_terminal_detaches_launcher_streams() {
         "xdg-terminal-exec",
         "#!/bin/sh\nprintf 'launcher-noise\\n'\nprintf 'launcher-noise\\n' >&2\nsleep 2\n",
     );
+    env.use_real_launch_grace();
     let started = std::time::Instant::now();
 
     let result = env.run(["connect", "dev", "-n"]);

@@ -491,10 +491,13 @@ fn classify_route(
     let named = lines
         .iter()
         .any(|line| !is_progress(line) && mentions_host(line, host));
+    // Through ProxyJump ssh itself opens no TCP connection, so a failed one is a jump's own
+    // ssh failing. The jump may be named only by an alias that this line never mentions, and
+    // Windows does not always print the hand-off line after it.
     let marked = handed_off
-        || lines
-            .iter()
-            .any(|line| line.contains("channel 0: open failed"));
+        || lines.iter().any(|line| {
+            line.contains("channel 0: open failed") || line.starts_with("ssh: connect to host ")
+        });
     if !named && !marked {
         return first;
     }
@@ -864,6 +867,24 @@ mod tests {
             ),
             Failure::JumpHostFailed {
                 jump: "127.0.0.1:22998".into(),
+                cause: Box::new(Failure::ConnectionRefused)
+            }
+        );
+    }
+
+    #[test]
+    fn a_jump_alias_that_refuses_is_named_without_the_hand_off_line() {
+        // Windows may exit before ssh reports the closed hand-off.
+        let text = fixture("jump-connection-refused");
+        let cut: String = text
+            .lines()
+            .take_while(|line| !line.starts_with("kex_exchange_identification"))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        assert_eq!(
+            classify(&cut, false, Some("gate")),
+            Failure::JumpHostFailed {
+                jump: "gate".into(),
                 cause: Box::new(Failure::ConnectionRefused)
             }
         );
