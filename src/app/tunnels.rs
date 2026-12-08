@@ -4,11 +4,13 @@
 use std::{
     cell::OnceCell,
     fs::{File, OpenOptions},
-    io::{self, Read},
-    net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream, ToSocketAddrs},
+    io::{self, BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -25,12 +27,14 @@ use crate::{
     domain::tunnel::{
         ContainerTarget, Destination, Forward, Kind, Tunnel, TunnelReport, TunnelStatus,
         TunnelWarning, TunnelsFile, addresses_overlap, check_args, collide, collisions,
-        is_temporary, listeners_in_effective_config, printable,
+        effective_hostname, is_temporary, listeners_in_effective_config, not_listening_warning,
+        printable, reach_args, refused,
         runtime::{
-            Bind, Identity, READY_BOUND, Record, RunningRecord, authenticated, find_in, listening,
-            log_reason, log_tail, nothing_answers, now, ready, try_bind, up_at_bound,
+            Bind, Identity, READY_BOUND, Record, RunningRecord, authenticated, authenticated_to,
+            connect_failure, find_in, listening, log_reason, log_tail, now, open_failure, ready,
+            try_bind, up_at_bound,
         },
-        start_args,
+        start_args, unreachable_explanation,
     },
     platform::fs::{acquire_lock, open_lock, private},
     platform::process::{
@@ -115,6 +119,19 @@ pub enum TunnelRefusal {
     /// Asking where a container can be reached failed, before any forward started.
     #[error("could not find where {label} can be reached: {reason}")]
     ReachFailed { label: String, reason: String },
+    /// The host cannot open a connection to `address`, where a container forward reaches
+    /// `port` of `reference`, for `reason` (`timed out`, `No route to host`): checked before
+    /// the forward starts.
+    #[error(
+        "could not forward port {port} of {reference}: {}",
+        unreachable_explanation(address, reason)
+    )]
+    CannotForward {
+        port: u16,
+        reference: String,
+        address: Destination,
+        reason: String,
+    },
     /// A quick forward needs a remote port.
     #[error("no remote port given; type the port to forward")]
     NoPort,
@@ -144,8 +161,7 @@ pub struct TunnelChanges {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StartOutcome {
-    /// `warning`, for a container forward, says that the container refused the test
-    /// connection made right after the start.
+    /// `warning` says a container forward started while nothing listens on its port yet.
     Started {
         pid: u32,
         warning: Option<String>,
@@ -180,8 +196,9 @@ struct Temporary {
     /// The record's `reaches` line.
     reaches: Option<String>,
     status: TunnelStatus,
-    /// Whether the log says the container it reaches refused a connection.
-    refused: bool,
+    /// For a container forward, the reason of the last connection its log says could not be
+    /// opened.
+    refused: Option<String>,
     /// When it started, or for a failed record when it failed, in Unix seconds.
     since: u64,
 }
@@ -199,7 +216,14 @@ impl Temporary {
         let warnings = self
             .tunnel
             .as_ref()
-            .and_then(|tunnel| answer_warning(tunnel, &self.status, self.refused))
+            .and_then(|tunnel| {
+                answer_warning(
+                    tunnel,
+                    &self.status,
+                    self.refused,
+                    tunnel.forward.destination.clone(),
+                )
+            })
             .into_iter()
             .collect();
         let tunnel = self.tunnel.unwrap_or_else(|| Tunnel {
@@ -240,13 +264,24 @@ fn recorded_tunnel(
     })
 }
 
-/// The "nothing answers" warning of a running container tunnel whose log has `refused` a
-/// connection.
-fn answer_warning(tunnel: &Tunnel, status: &TunnelStatus, refused: bool) -> Option<TunnelWarning> {
+/// The "nothing answers" warning of a running container tunnel whose log says a connection
+/// could not be opened for `reason`, at `address` (its target's reference when unknown).
+fn answer_warning(
+    tunnel: &Tunnel,
+    status: &TunnelStatus,
+    reason: Option<String>,
+    address: Option<Destination>,
+) -> Option<TunnelWarning> {
     let target = tunnel.container.as_ref()?;
-    (refused && status.is_running()).then(|| TunnelWarning::NothingAnswers {
+    let reason = reason.filter(|_| status.is_running())?;
+    Some(TunnelWarning::NothingAnswers {
         port: target.port,
         reference: target.reference.clone(),
+        address: address.unwrap_or_else(|| Destination {
+            host: target.reference.clone(),
+            port: target.port,
+        }),
+        reason,
     })
 }
 
@@ -257,87 +292,6 @@ fn container_text(tunnel: &Tunnel) -> Option<String> {
         .as_ref()
         .filter(|_| is_temporary(&tunnel.name))
         .map(ContainerTarget::record_text)
-}
-
-/// The addresses a test connection to local listeners on `addresses`, port `port`, goes to: a
-/// wildcard address is reached at the loopback of its family, and a host name at what it
-/// resolves to.
-fn local_sockets(addresses: &[String], port: u16) -> Vec<SocketAddr> {
-    let mut sockets = Vec::new();
-    for address in addresses {
-        let resolved: Vec<SocketAddr> = match address.parse::<IpAddr>() {
-            Ok(ip) => vec![SocketAddr::new(ip, port)],
-            Err(_) => (address.as_str(), port)
-                .to_socket_addrs()
-                .map(Iterator::collect)
-                .unwrap_or_default(),
-        };
-        for socket in resolved {
-            let ip = match socket.ip() {
-                IpAddr::V4(ip) if ip.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
-                IpAddr::V6(ip) if ip.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
-                ip => ip,
-            };
-            let socket = SocketAddr::new(ip, port);
-            if !sockets.contains(&socket) {
-                sockets.push(socket);
-            }
-        }
-    }
-    sockets
-}
-
-/// Whether a container forward's far side refuses a connection: connects to the first of
-/// `addresses` that accepts (each tried in turn, again until [`ANSWER_WAIT`] has passed, as a
-/// listener may come up on one address before another), then waits, within the same bound,
-/// for `log` to say ssh's channel was refused. A byte from the far side means something
-/// answers; a connection ssh closed without that line in the log a short while later means
-/// nothing is known. The connection is closed on return.
-fn refused_after_connect(addresses: &[SocketAddr], log: &Path) -> bool {
-    let started = Instant::now();
-    let left = || ANSWER_WAIT.saturating_sub(started.elapsed());
-    let mut stream = None;
-    'connect: while !addresses.is_empty() {
-        for address in addresses {
-            let wait = left().min(CONNECT_WAIT);
-            if wait.is_zero() {
-                break 'connect;
-            }
-            if let Ok(connected) = TcpStream::connect_timeout(address, wait) {
-                stream = Some(connected);
-                break 'connect;
-            }
-        }
-        thread::sleep(POLL.min(left()));
-    }
-    let Some(mut stream) = stream else {
-        return nothing_answers(log);
-    };
-    let _ = stream.set_nonblocking(true);
-    let mut closed_at = None;
-    loop {
-        if nothing_answers(log) {
-            return true;
-        }
-        let elapsed = started.elapsed();
-        if elapsed >= ANSWER_WAIT {
-            return false;
-        }
-        let mut byte = [0; 1];
-        match stream.read(&mut byte) {
-            // The far side answered: something listens.
-            Ok(1..) => return false,
-            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {}
-            // ssh closed the connection: its log line follows shortly, if it says anything.
-            _ => {
-                let closed = *closed_at.get_or_insert(elapsed);
-                if elapsed - closed >= CLOSED_GRACE {
-                    return false;
-                }
-            }
-        }
-        thread::sleep(POLL);
-    }
 }
 
 /// The record of a failed start of `tunnel`: a temporary forward's keeps its host, forward and
@@ -421,7 +375,8 @@ impl App {
                     warnings.extend(answer_warning(
                         tunnel,
                         &status,
-                        nothing_answers(&self.runtime.log(&tunnel.name)),
+                        self.connect_failure(&tunnel.name),
+                        self.recorded_destination(&tunnel.name),
                     ));
                 }
                 if let Some(known) = &known
@@ -489,9 +444,10 @@ impl App {
                         finished,
                     ),
                 };
-                let refused = tunnel.as_ref().is_some_and(|tunnel| {
-                    tunnel.container.is_some() && nothing_answers(&self.runtime.log(&name))
-                });
+                let refused = tunnel
+                    .as_ref()
+                    .filter(|tunnel| tunnel.container.is_some())
+                    .and_then(|_| self.connect_failure(&name));
                 Some(Temporary {
                     name,
                     tunnel,
@@ -504,6 +460,27 @@ impl App {
             .collect();
         temporaries.sort_by(|a, b| b.since.cmp(&a.since).then_with(|| a.name.cmp(&b.name)));
         temporaries
+    }
+
+    /// Where the running tunnel `name` connects to, as its record has it: for a saved
+    /// container tunnel, the address its last start found.
+    /// Why connections through the container tunnel `name` fail now, from its log and the
+    /// failure its start's reach check recorded.
+    fn connect_failure(&self, name: &str) -> Option<String> {
+        let probe = match Record::read(&self.runtime.record(name)) {
+            Some(Record::Running(record)) => record.probe,
+            _ => None,
+        };
+        connect_failure(&self.runtime.log(name), probe.as_deref())
+    }
+
+    fn recorded_destination(&self, name: &str) -> Option<Destination> {
+        let Record::Running(record) = Record::read(&self.runtime.record(name))? else {
+            return None;
+        };
+        recorded_tunnel(name, &record.host, &record.forward, None)?
+            .forward
+            .destination
     }
 
     /// The names of the temporary forwards with a record or a process, in no particular order.
@@ -560,6 +537,7 @@ impl App {
                 &tunnel.host,
                 &forward,
                 SSH_BACKGROUNDS,
+                tunnel.container.is_some(),
             ))
             .map(|arg| arg.to_string_lossy().into_owned())
             .collect()
@@ -657,9 +635,8 @@ impl App {
         self.launch_resolved(&tunnel, temporary.reaches.as_deref(), cancelled, in_tui)
     }
 
-    /// `launch_checked`, a container tunnel's address looked up first (unless it runs) and
-    /// its start followed by the "nothing answers" check. A tunnel that cannot be resolved is
-    /// refused before anything changes.
+    /// `launch_checked`, a container tunnel's address looked up first (unless it runs). A
+    /// tunnel that cannot be resolved is refused before anything changes.
     fn launch_resolved(
         &self,
         tunnel: &Tunnel,
@@ -674,38 +651,7 @@ impl App {
             return Ok(StartOutcome::AlreadyRunning { pid });
         }
         let resolved = self.resolve_container(tunnel, target, cancelled)?;
-        let outcome = self.launch_checked(&resolved, reaches, cancelled, in_tui);
-        self.check_answers(&resolved, outcome)
-    }
-
-    /// Adds the "nothing answers" warning to the start of container tunnel `tunnel`: one test
-    /// connection to its local port, then up to [`ANSWER_WAIT`] for ssh's log to say the
-    /// container refused it. The connection is closed at once and not reused.
-    fn check_answers(
-        &self,
-        tunnel: &Tunnel,
-        outcome: Result<StartOutcome, AppError>,
-    ) -> Result<StartOutcome, AppError> {
-        let (Ok(StartOutcome::Started { pid, warning: None }), Some(target)) =
-            (&outcome, &tunnel.container)
-        else {
-            return outcome;
-        };
-        let addresses = local_sockets(&tunnel.forward.listen_addresses(), tunnel.forward.bind_port);
-        let refused = refused_after_connect(&addresses, &self.runtime.log(&tunnel.name));
-        if !refused {
-            return outcome;
-        }
-        Ok(StartOutcome::Started {
-            pid: *pid,
-            warning: Some(
-                TunnelWarning::NothingAnswers {
-                    port: target.port,
-                    reference: target.reference.clone(),
-                }
-                .to_string(),
-            ),
-        })
+        self.launch_checked(&resolved, reaches, cancelled, in_tui)
     }
 
     /// Starts a new temporary forward (`tunnel.name` is a temporary name) that reaches
@@ -726,7 +672,6 @@ impl App {
         }
         let first = !self.runtime.record(&tunnel.name).exists();
         let outcome = self.launch_checked(&tunnel, Some(reaches), cancelled, in_tui);
-        let outcome = self.check_answers(&tunnel, outcome);
         if first
             && !matches!(
                 outcome,
@@ -812,7 +757,43 @@ impl App {
                 Bind::Denied => return Err(TunnelRefusal::Denied { address, port }.into()),
             }
         }
-        self.launch(tunnel, reaches, cancelled, in_tui)
+        // Nothing listening yet can fix itself (the app starts later), so the forward starts
+        // with a warning; a connection nothing answers or no route reaches is refused.
+        let (mut warning, mut probe) = (None, None);
+        if let (Some(target), Some(destination)) = (&tunnel.container, &tunnel.forward.destination)
+            && let Reach::Unreachable(reason) = probe_reach(
+                self.openssh.ssh_program(),
+                &tunnel.host,
+                effective_hostname(&effective).as_deref(),
+                destination,
+                REACH_WAIT,
+                cancelled,
+            )?
+        {
+            if !refused(&reason) {
+                return Err(TunnelRefusal::CannotForward {
+                    port: target.port,
+                    reference: target.reference.clone(),
+                    address: destination.clone(),
+                    reason,
+                }
+                .into());
+            }
+            warning = Some(not_listening_warning(
+                target.port,
+                &target.reference,
+                destination,
+            ));
+            probe = Some(reason);
+        }
+        Ok(
+            match self.launch(tunnel, reaches, probe.as_deref(), cancelled, in_tui)? {
+                StartOutcome::Started { pid, .. } if warning.is_some() => {
+                    StartOutcome::Started { pid, warning }
+                }
+                outcome => outcome,
+            },
+        )
     }
 
     /// Runs the tunnel's ssh, waits for it to background itself (or, where ssh cannot, for its
@@ -824,10 +805,11 @@ impl App {
         &self,
         tunnel: &Tunnel,
         reaches: Option<&str>,
+        probe: Option<&str>,
         cancelled: Option<&AtomicBool>,
         in_tui: bool,
     ) -> Result<StartOutcome, AppError> {
-        let outcome = self.run_start(tunnel, reaches, cancelled, in_tui);
+        let outcome = self.run_start(tunnel, reaches, probe, cancelled, in_tui);
         if let Err(error) = &outcome
             && is_temporary(&tunnel.name)
         {
@@ -846,6 +828,7 @@ impl App {
         &self,
         tunnel: &Tunnel,
         reaches: Option<&str>,
+        probe: Option<&str>,
         cancelled: Option<&AtomicBool>,
         in_tui: bool,
     ) -> Result<StartOutcome, AppError> {
@@ -881,6 +864,7 @@ impl App {
                 &tunnel.host,
                 &tunnel.forward,
                 SSH_BACKGROUNDS,
+                tunnel.container.is_some(),
             ))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -928,7 +912,14 @@ impl App {
             {
                 // ssh keeps writing to its open file; the name is no longer needed.
                 let _ = Record::remove(&stderr_path);
-                return self.record_started(tunnel, reaches, &record_path, child.id(), start);
+                return self.record_started(
+                    tunnel,
+                    reaches,
+                    probe,
+                    &record_path,
+                    child.id(),
+                    start,
+                );
             }
             if timed_out {
                 end_tree(&mut child);
@@ -959,7 +950,7 @@ impl App {
         if status.success()
             && let Some((pid, start)) = self.proc.find_tunnel(&log, &uid, since)
         {
-            return self.record_started(tunnel, reaches, &record_path, pid, start);
+            return self.record_started(tunnel, reaches, probe, &record_path, pid, start);
         }
         let mut text = log_tail(&log, 200).join("\n");
         text.push('\n');
@@ -982,11 +973,12 @@ impl App {
     }
 
     /// Records that `tunnel`, reaching `reaches` when it is a temporary forward, runs as `pid`,
-    /// which started at `start`.
+    /// which started at `start`, with the failure its reach check found without stopping it.
     fn record_started(
         &self,
         tunnel: &Tunnel,
         reaches: Option<&str>,
+        probe: Option<&str>,
         record_path: &Path,
         pid: u32,
         start: u64,
@@ -1000,6 +992,7 @@ impl App {
             forward: forward_text(&tunnel.forward),
             reaches: reaches.map(str::to_owned),
             container: container_text(tunnel),
+            probe: probe.map(str::to_owned),
         })
         .write(record_path)
         .map_err(runtime_error(record_path.to_path_buf()))?;
@@ -1341,17 +1334,139 @@ impl App {
     }
 }
 
-/// How long a container tunnel's start waits for ssh to report the test connection refused.
-const ANSWER_WAIT: Duration = Duration::from_millis(800);
+/// How long a container forward's start waits, once ssh authenticated, for the host to open
+/// the connection to the container: a firewall that drops it makes ssh wait for the kernel's
+/// TCP timeout, about two minutes.
+const REACH_WAIT: Duration = Duration::from_secs(5);
 
-/// How long one connection attempt to a local listener may take.
-const CONNECT_WAIT: Duration = Duration::from_millis(200);
+/// How long a probe waits for ssh to authenticate to the host before it leaves the reach
+/// unknown and lets the start go on (which has its own bound).
+const PROBE_AUTH_BOUND: Duration = Duration::from_secs(10);
 
-/// How long after ssh closes the test connection its log may still gain the refused line.
-const CLOSED_GRACE: Duration = Duration::from_millis(200);
-
-/// How often the test connection and the log are looked at.
+/// How often a probe looks at ssh and the cancel flag between lines.
 const POLL: Duration = Duration::from_millis(20);
+
+/// How long a probe whose ssh exited still reads lines it wrote before exiting.
+const EXIT_GRACE: Duration = Duration::from_millis(200);
+
+/// Whether a host can open a connection to a container forward's destination.
+#[derive(Debug, Eq, PartialEq)]
+enum Reach {
+    Reachable,
+    /// ssh says why: `Connection refused`, `No route to host`; or `timed out`, when the host
+    /// neither opened nor refused the connection in time.
+    Unreachable(String),
+    /// ssh did not get as far as asking: the start goes on and explains its own failure.
+    Unknown,
+}
+
+/// Whether `host` can open a connection to `destination`, asked with `ssh` itself
+/// ([`reach_args`]), so nothing more is needed on the host: ssh's log says whether the stdio
+/// channel opened or why it failed.
+///
+/// Behind a ProxyJump, the jump's own ssh logs to the same stream, at the same level: its own
+/// authentication and its own `-W` channel. So a channel line counts only after ssh says it
+/// authenticated to `hostname`, the host's resolved name; without it, after the last
+/// authentication seen. Once so authenticated, ssh gets `wait` to say either; otherwise the
+/// connection is taken as dropped (`timed out`). An ssh that exits first, or does not
+/// authenticate within [`PROBE_AUTH_BOUND`], leaves it unknown. `cancelled` ends ssh. ssh and
+/// what it started are ended on return.
+fn probe_reach(
+    ssh: &Path,
+    host: &str,
+    hostname: Option<&str>,
+    destination: &Destination,
+    wait: Duration,
+    cancelled: Option<&AtomicBool>,
+) -> Result<Reach, OpenSshError> {
+    let io_error = |source| OpenSshError::Io {
+        program: ssh.to_path_buf(),
+        source,
+    };
+    let mut child = Command::new(ssh)
+        .args(reach_args(host, destination))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(io_error)?;
+    // Kept open and never written or read: ssh forwards nothing, and its standard output
+    // stays a pipe until it ends.
+    let _stdin = child.stdin.take();
+    let _stdout = child.stdout.take();
+    let (sender, lines) = mpsc::channel();
+    if let Some(stderr) = child.stderr.take() {
+        // Ends when every writer of the pipe (ssh and a ProxyCommand child) has gone.
+        thread::spawn(move || {
+            for line in BufReader::new(stderr).split(b'\n') {
+                let Ok(line) = line else { break };
+                if sender
+                    .send(String::from_utf8_lossy(&line).into_owned())
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+    }
+    let spawned = Instant::now();
+    let mut authenticated_at = None;
+    let mut exited_at: Option<Instant> = None;
+    let reach = loop {
+        match lines.recv_timeout(POLL) {
+            Ok(line)
+                if authenticated_to(&line).is_some_and(|to| {
+                    hostname.is_none_or(|hostname| to.eq_ignore_ascii_case(hostname))
+                }) =>
+            {
+                authenticated_at = Some(Instant::now());
+            }
+            Ok(_) if authenticated_at.is_none() => {}
+            Ok(line) if line.contains("channel 0: open confirm") => break Reach::Reachable,
+            Ok(line) if line.contains("channel 0: open failed:") => {
+                break Reach::Unreachable(open_failure(&line).unwrap_or_default());
+            }
+            Ok(_) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+            // Nothing more will be said.
+            Err(mpsc::RecvTimeoutError::Disconnected) if exited_at.is_some() => {
+                break Reach::Unknown;
+            }
+            // Closed, but ssh's exit is not seen yet.
+            Err(mpsc::RecvTimeoutError::Disconnected) => thread::sleep(POLL),
+        }
+        if cancelled.is_some_and(|cancelled| cancelled.load(Ordering::Relaxed)) {
+            if exited_at.is_none() {
+                end_tree(&mut child);
+            }
+            return Err(OpenSshError::Cancelled);
+        }
+        match exited_at {
+            // What ssh wrote before it exited may still be on its way.
+            Some(exited) if exited.elapsed() >= EXIT_GRACE => break Reach::Unknown,
+            Some(_) => continue,
+            None => match child.try_wait() {
+                Ok(Some(_)) => {
+                    exited_at = Some(Instant::now());
+                    continue;
+                }
+                Ok(None) => {}
+                Err(source) => {
+                    end_tree(&mut child);
+                    return Err(io_error(source));
+                }
+            },
+        }
+        match authenticated_at {
+            Some(at) if at.elapsed() >= wait => break Reach::Unreachable("timed out".into()),
+            None if spawned.elapsed() >= PROBE_AUTH_BOUND => break Reach::Unknown,
+            _ => {}
+        }
+    };
+    if exited_at.is_none() {
+        end_tree(&mut child);
+    }
+    Ok(reach)
+}
 
 /// `tunnel` as `ssh -G` checks it when it is saved: a container tunnel's destination, the
 /// reference, stands in as `localhost:<port inside>`, which validates the host and the listen
@@ -1494,6 +1609,7 @@ mod tests {
             forward: "-D 1080".into(),
             reaches: None,
             container: None,
+            probe: None,
         })
         .write(&record)
         .unwrap();
@@ -1978,165 +2094,172 @@ exit 0
         assert_eq!(reason, "cancelled");
     }
 
-    /// What `refused_after_connect` says, and how long it took, while a listener the test owns
-    /// accepts the connection and `serve` handles it; `serve` gets the log path. The accepted
-    /// connection stays open until the probe returns unless `serve` shuts it down.
-    fn probe(
-        serve: impl FnOnce(&mut std::net::TcpStream, &Path) + Send + 'static,
-    ) -> (bool, Duration) {
-        probe_through(false, serve)
-    }
-
-    /// `probe`, with an address that refuses tried first when `refusing_first`: the
-    /// listener's port at `127.0.0.2`, which nothing else can bind while the test holds
-    /// `127.0.0.1` on it (a released port could be taken by another test meanwhile).
-    fn probe_through(
-        refusing_first: bool,
-        serve: impl FnOnce(&mut std::net::TcpStream, &Path) + Send + 'static,
-    ) -> (bool, Duration) {
-        use std::sync::mpsc;
+    /// A fake `ssh` in a new directory that runs `script` as `sh` (its arguments logged to
+    /// `args` first), with the directory kept alive by the returned guard.
+    fn fake_ssh(script: &str) -> (tempfile::TempDir, PathBuf) {
+        use crate::test_executable::write_executable;
 
         let dir = tempfile::tempdir().unwrap();
-        let log = dir.path().join("api.log");
-        fs::write(&log, "Authenticated to x.\n").unwrap();
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        let (done, finished) = mpsc::channel::<()>();
-        let server = {
-            let log = log.clone();
+        let ssh = dir.path().join("ssh");
+        write_executable(
+            &ssh,
+            &format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$*\" > '{}'\n{script}",
+                dir.path().join("args").display()
+            ),
+        );
+        (dir, ssh)
+    }
+
+    fn web() -> Destination {
+        Destination {
+            host: "172.18.0.4".into(),
+            port: 80,
+        }
+    }
+
+    const AUTHENTICATED: &str =
+        "echo 'Authenticated to prod.example ([192.0.2.1]:22) using \"publickey\".' >&2\n";
+
+    /// What a probe through `script` finds, and how long it took, with a wait of 300 ms.
+    fn reach(script: &str) -> (Result<Reach, OpenSshError>, Duration) {
+        let (_dir, ssh) = fake_ssh(script);
+        let started = Instant::now();
+        let reach = probe_reach(
+            &ssh,
+            "prod",
+            Some("prod.example"),
+            &web(),
+            Duration::from_millis(300),
+            None,
+        );
+        (reach, started.elapsed())
+    }
+
+    #[test]
+    fn a_confirmed_channel_is_reachable_at_once() {
+        let (_dir, ssh) = fake_ssh(&format!(
+            "{AUTHENTICATED}echo 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2\nexec sleep 60\n"
+        ));
+        let started = Instant::now();
+        let reach = probe_reach(
+            &ssh,
+            "prod",
+            Some("prod.example"),
+            &web(),
+            Duration::from_secs(5),
+            None,
+        );
+        assert_eq!(reach.unwrap(), Reach::Reachable);
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+        let args = fs::read_to_string(ssh.parent().unwrap().join("args")).unwrap();
+        assert_eq!(
+            args.trim(),
+            "-vv -o BatchMode=yes -o ControlMaster=no -o ControlPath=none -o RemoteCommand=none -o PermitLocalCommand=no -o ForwardAgent=no -o ForwardX11=no -W 172.18.0.4:80 -- prod"
+        );
+    }
+
+    #[test]
+    fn a_failed_channel_gives_its_reason() {
+        let (reach, _) = reach(&format!(
+            "{AUTHENTICATED}echo 'channel 0: open failed: connect failed: Connection refused' >&2\necho 'stdio forwarding failed' >&2\nexit 255\n"
+        ));
+        assert_eq!(
+            reach.unwrap(),
+            Reach::Unreachable("Connection refused".into())
+        );
+    }
+
+    #[test]
+    fn a_silent_host_is_timed_out_after_the_wait() {
+        let (reach, elapsed) = reach(&format!("{AUTHENTICATED}exec sleep 60\n"));
+        assert_eq!(reach.unwrap(), Reach::Unreachable("timed out".into()));
+        assert!(elapsed >= Duration::from_millis(300), "{elapsed:?}");
+        assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
+    }
+
+    #[test]
+    fn a_jump_hosts_own_channel_before_the_authentication_does_not_count() {
+        let (reach, _) = reach(&format!(
+            "echo 'channel 0: open failed: connect failed: Connection refused' >&2\n{AUTHENTICATED}echo 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2\nexec sleep 60\n"
+        ));
+        assert_eq!(reach.unwrap(), Reach::Reachable);
+    }
+
+    const JUMP: &str = "echo 'Authenticated to jump.example ([192.0.2.9]:22) using \"publickey\".' >&2\necho 'debug2: channel 0: open confirm rwindow 0 rmax 32768' >&2\n";
+
+    #[test]
+    fn behind_a_jump_host_only_the_targets_own_channel_counts() {
+        let (reach, _) = reach(&format!(
+            "{JUMP}echo 'Authenticated to prod.example (via proxy) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n"
+        ));
+        assert_eq!(
+            reach.unwrap(),
+            Reach::Unreachable("Connection refused".into())
+        );
+    }
+
+    #[test]
+    fn a_jump_hosts_lines_alone_leave_it_unknown() {
+        let (reach, _) = reach(&format!("{JUMP}exit 255\n"));
+        assert_eq!(reach.unwrap(), Reach::Unknown);
+    }
+
+    #[test]
+    fn without_the_hostname_the_last_authentication_counts() {
+        let (_dir, ssh) = fake_ssh(&format!(
+            "{JUMP}echo 'Authenticated to prod.example (via proxy) using publickey' >&2\necho 'channel 0: open failed: connect failed: Connection refused' >&2\nexit 255\n"
+        ));
+        let reach = probe_reach(&ssh, "prod", None, &web(), Duration::from_secs(5), None);
+        // The jump's own confirmation follows an authentication too: without the hostname it
+        // cannot be told apart.
+        assert_eq!(reach.unwrap(), Reach::Reachable);
+    }
+
+    #[test]
+    fn an_ssh_that_exits_without_saying_leaves_it_unknown() {
+        let (reach, elapsed) = reach("exit 255\n");
+        assert_eq!(reach.unwrap(), Reach::Unknown);
+        assert!(elapsed < Duration::from_secs(3), "{elapsed:?}");
+    }
+
+    #[test]
+    fn cancelling_a_probe_ends_ssh() {
+        use std::sync::Arc;
+
+        // Says it started, then neither authenticates nor exits.
+        let (dir, ssh) = fake_ssh(": > \"$(dirname \"$0\")/started\"\nexec sleep 60\n");
+        let pid_file = dir.path().join("started");
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let canceller = {
+            let (cancelled, pid_file) = (Arc::clone(&cancelled), pid_file.clone());
             thread::spawn(move || {
-                // Never waits past a probe that did not connect.
-                listener.set_nonblocking(true).unwrap();
-                let deadline = Instant::now() + Duration::from_secs(5);
-                let mut stream = loop {
-                    match listener.accept() {
-                        Ok((stream, _)) => break stream,
-                        Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
-                            assert!(Instant::now() < deadline, "the probe never connected");
-                            thread::sleep(Duration::from_millis(5));
-                        }
-                        Err(error) => panic!("{error}"),
-                    }
-                };
-                stream.set_nonblocking(false).unwrap();
-                serve(&mut stream, &log);
-                let _ = finished.recv();
+                let deadline = Instant::now() + Duration::from_secs(10);
+                while !pid_file.exists() && Instant::now() < deadline {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                cancelled.store(true, Ordering::Relaxed);
             })
         };
-        let mut addresses = vec![address];
-        if refusing_first {
-            addresses.insert(0, SocketAddr::new([127, 0, 0, 2].into(), address.port()));
-        }
         let started = Instant::now();
-        let refused = refused_after_connect(&addresses, &log);
-        let elapsed = started.elapsed();
-        drop(done);
-        server.join().unwrap();
-        (refused, elapsed)
-    }
-
-    #[test]
-    fn a_refused_channel_logged_after_the_connection_is_nothing_answering() {
-        let (refused, elapsed) = probe(|stream, log| {
-            thread::sleep(Duration::from_millis(100));
-            let mut text = fs::read_to_string(log).unwrap();
-            text.push_str("channel 2: open failed: connect failed: Connection refused\n");
-            fs::write(log, text).unwrap();
-            stream.shutdown(std::net::Shutdown::Both).unwrap();
-        });
-        assert!(refused);
+        let reach = probe_reach(
+            &ssh,
+            "prod",
+            Some("prod.example"),
+            &web(),
+            Duration::from_secs(5),
+            Some(&cancelled),
+        );
+        canceller.join().unwrap();
+        assert!(matches!(reach, Err(OpenSshError::Cancelled)), "{reach:?}");
         assert!(
-            elapsed < ANSWER_WAIT + Duration::from_millis(400),
-            "{elapsed:?}"
-        );
-    }
-
-    #[test]
-    fn a_byte_from_the_far_side_is_an_answer_at_once() {
-        use std::io::Write;
-
-        let (refused, elapsed) = probe(|stream, _| {
-            stream.write_all(b"S").unwrap();
-        });
-        assert!(!refused);
-        assert!(elapsed < Duration::from_millis(500), "{elapsed:?}");
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn an_address_that_refuses_is_passed_over_for_the_next() {
-        use std::io::Write;
-
-        let (refused, elapsed) = probe_through(true, |stream, _| {
-            stream.write_all(b"S").unwrap();
-        });
-        assert!(!refused);
-        assert!(elapsed < Duration::from_millis(500), "{elapsed:?}");
-    }
-
-    #[test]
-    fn a_silent_far_side_is_given_the_whole_wait_and_no_more() {
-        let (refused, elapsed) = probe(|_, _| {});
-        assert!(!refused);
-        assert!(elapsed >= ANSWER_WAIT, "{elapsed:?}");
-        assert!(
-            elapsed < ANSWER_WAIT + Duration::from_millis(400),
-            "{elapsed:?}"
-        );
-    }
-
-    #[test]
-    fn a_connection_closed_without_a_logged_refusal_says_nothing() {
-        let (refused, elapsed) = probe(|stream, _| {
-            stream.shutdown(std::net::Shutdown::Both).unwrap();
-        });
-        assert!(!refused);
-        assert!(elapsed < ANSWER_WAIT, "{elapsed:?}");
-    }
-
-    #[test]
-    fn nothing_to_connect_to_reads_the_log_alone() {
-        let dir = tempfile::tempdir().unwrap();
-        let log = dir.path().join("api.log");
-        let started = Instant::now();
-        assert!(!refused_after_connect(&[], &log));
-        fs::write(
-            &log,
-            "channel 2: open failed: connect failed: Connection refused\n",
-        )
-        .unwrap();
-        assert!(refused_after_connect(&[], &log));
-        assert!(started.elapsed() < Duration::from_millis(100));
-    }
-
-    #[test]
-    fn listen_addresses_become_the_sockets_a_test_connection_reaches() {
-        let sockets = local_sockets(
-            &[
-                "0.0.0.0".into(),
-                "::".into(),
-                "127.0.0.1".into(),
-                "localhost".into(),
-            ],
-            8080,
-        );
-        assert_eq!(sockets[0], "127.0.0.1:8080".parse().unwrap());
-        assert_eq!(sockets[1], "[::1]:8080".parse().unwrap());
-        // The duplicate is dropped; `localhost` resolves to the loopback.
-        assert_eq!(
-            sockets.iter().filter(|s| s.port() == 8080).count(),
-            sockets.len()
-        );
-        assert_eq!(
-            sockets
-                .iter()
-                .filter(|s| **s == "127.0.0.1:8080".parse().unwrap())
-                .count(),
-            1
-        );
-        assert!(
-            sockets.iter().all(|socket| socket.ip().is_loopback()),
-            "{sockets:?}"
+            started.elapsed() < Duration::from_secs(5),
+            "{:?}",
+            started.elapsed()
         );
     }
 }

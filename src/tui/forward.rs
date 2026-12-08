@@ -894,8 +894,10 @@ mod tests {
         );
     }
 
+    /// `StartOutcome::Started`'s `warning` is kept (always `None` now that an unreachable
+    /// container refuses the start); one is still shown when present.
     #[test]
-    fn a_start_warning_is_appended_to_the_status_line() {
+    fn a_kept_start_warning_field_is_still_appended_to_the_status_line() {
         let mut state = dialog_state();
         let tunnel = temporary("_prod-80", 8080, TunnelStatus::Stopped).tunnel;
         state.finish_forward(Ok((

@@ -111,6 +111,10 @@ pub struct RunningRecord {
     /// The container a temporary forward reaches, as `<backend> <reference> <port>`, so a
     /// restart looks its address up again. Absent from saved tunnels' records.
     pub container: Option<String>,
+    /// Why a container forward's reach check failed without stopping its start
+    /// (`Connection refused`: nothing listened yet), until a connection through it says
+    /// otherwise.
+    pub probe: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -143,7 +147,7 @@ impl Record {
     pub fn render(&self) -> String {
         match self {
             Record::Running(record) => format!(
-                "state running\npid {}\nstart {}\nboot {}\nstarted {}\n{}{}{}{}",
+                "state running\npid {}\nstart {}\nboot {}\nstarted {}\n{}{}{}{}{}",
                 record.pid,
                 record.start,
                 record.boot,
@@ -151,7 +155,8 @@ impl Record {
                 line("host", Some(&record.host)),
                 line("forward", Some(&record.forward)),
                 line("reaches", record.reaches.as_deref()),
-                line("container", record.container.as_deref())
+                line("container", record.container.as_deref()),
+                line("probe", record.probe.as_deref())
             ),
             Record::Failed {
                 reason,
@@ -193,6 +198,7 @@ impl Record {
                 forward: value("forward")?,
                 reaches: value("reaches"),
                 container: value("container"),
+                probe: value("probe"),
             })),
             "failed" => Some(Record::Failed {
                 reason: value("reason")?,
@@ -275,6 +281,7 @@ impl Proc {
             forward,
             reaches: None,
             container: None,
+            probe: None,
         })
     }
 
@@ -436,15 +443,84 @@ pub fn authenticated(log: &Path) -> bool {
     })
 }
 
-/// What ssh logs, at its default level, when the far side of a local forward refuses the
-/// connection: `channel 2: open failed: connect failed: Connection refused`.
-pub const NOTHING_ANSWERS_LOG: &str = "open failed: connect failed";
+/// What ssh logs, at its default level, when the far side of a local forward cannot be
+/// connected to: `channel 2: open failed: connect failed: Connection refused`.
+const CONNECT_FAILED: &str = "open failed: connect failed: ";
 
-/// Whether the tunnel's log says the far side refused a connection through it.
-pub fn nothing_answers(log: &Path) -> bool {
-    log_tail(log, 200)
-        .iter()
-        .any(|line| line.contains(NOTHING_ANSWERS_LOG))
+/// What ssh logs when it could not open a channel: `channel 0: open failed: <reason>`.
+const OPEN_FAILED: &str = "open failed: ";
+
+/// Why connections through a container tunnel fail now, from its log, or `None` when they do
+/// not, as far as the log tells. `at_start` is the failure its start's reach check found
+/// (`Connection refused`), which holds until a connection says otherwise.
+///
+/// A container tunnel's ssh logs at `LogLevel=DEBUG1`, where each connection is a channel:
+/// `channel N: new direct-tcpip`, then `channel N: open failed: connect failed: <reason>` when
+/// the far side could not be opened, then `channel N: free` when it ends. The connection that
+/// ended last decides. One still open counts as through when it was opened after a refusal,
+/// which ssh reports at once, but not after a timeout, which takes minutes. A log written at
+/// the default level has only the failures, so its last one decides.
+pub fn connect_failure(log: &Path, at_start: Option<&str>) -> Option<String> {
+    let Ok(bytes) = fs::read(log) else {
+        return at_start.map(str::to_owned);
+    };
+    // Logs are small, but a runaway one must not be read whole.
+    let bytes = &bytes[bytes.len().saturating_sub(64 * 1024)..];
+    let text = String::from_utf8_lossy(bytes);
+    let mut failure = at_start.map(str::to_owned);
+    // The channels of connections not ended yet, each with the count of decisions before it.
+    let mut open: Vec<(&str, usize)> = Vec::new();
+    let mut decisions = 0;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("debug1: channel ") {
+            let Some((channel, event)) = rest.split_once(": ") else {
+                continue;
+            };
+            if event.starts_with("new direct-tcpip") || event.starts_with("new [direct-tcpip]") {
+                open.retain(|(known, _)| *known != channel);
+                open.push((channel, decisions));
+            } else if event.starts_with("free") {
+                let before = open.len();
+                open.retain(|(known, _)| *known != channel);
+                if open.len() < before {
+                    failure = None;
+                    decisions += 1;
+                }
+            }
+        } else if let Some((head, reason)) = line.split_once(CONNECT_FAILED) {
+            failure = Some(super::printable(reason).trim().to_owned());
+            decisions += 1;
+            if let Some(channel) = head
+                .trim()
+                .strip_prefix("channel ")
+                .and_then(|rest| rest.split_once(':'))
+                .map(|(channel, _)| channel)
+            {
+                open.retain(|(known, _)| *known != channel);
+            }
+        }
+    }
+    let through_since = open.iter().any(|(_, before)| *before == decisions);
+    if through_since && failure.as_deref().is_some_and(super::refused) {
+        return None;
+    }
+    failure
+}
+
+/// The host an ssh line says it authenticated to: `Authenticated to <host> ([addr]:port) …`,
+/// or `Authenticated to <host> (via proxy) …` behind a jump host.
+pub fn authenticated_to(line: &str) -> Option<&str> {
+    let (_, rest) = line.split_once("Authenticated to ")?;
+    rest.split_whitespace().next()
+}
+
+/// The reason in an ssh line saying a channel could not be opened: what follows
+/// `connect failed: `, else what follows `open failed: `.
+pub fn open_failure(line: &str) -> Option<String> {
+    let (_, reason) = line
+        .split_once(CONNECT_FAILED)
+        .or_else(|| line.split_once(OPEN_FAILED))?;
+    Some(super::printable(reason).trim().to_owned())
 }
 
 /// The last line of a tunnel's log that says something, debug output left out.
@@ -560,6 +636,7 @@ mod tests {
             forward: "-L 5432:db:5432".into(),
             reaches: None,
             container: None,
+            probe: None,
         }
     }
 
@@ -1044,18 +1121,197 @@ mod tests {
     }
 
     #[test]
-    fn a_refused_channel_in_the_log_means_nothing_answers() {
+    fn the_last_failed_channel_in_the_log_gives_the_reason() {
         let dir = tempfile::tempdir().unwrap();
         let log = dir.path().join("api.log");
-        assert!(!nothing_answers(&log));
+        assert_eq!(connect_failure(&log, None), None);
         fs::write(&log, "Authenticated to x.\n").unwrap();
-        assert!(!nothing_answers(&log));
+        assert_eq!(connect_failure(&log, None), None);
         fs::write(
             &log,
-            "Authenticated to x.\nchannel 2: open failed: connect failed: Connection refused\n",
+            "Authenticated to x.\nchannel 2: open failed: connect failed: Connection refused\n\
+             channel 3: open failed: connect failed: Connection timed out\n",
         )
         .unwrap();
-        assert!(nothing_answers(&log));
+        assert_eq!(
+            connect_failure(&log, None).as_deref(),
+            Some("Connection timed out")
+        );
+    }
+
+    /// ssh's `LogLevel=DEBUG1` lines for one connection through a local forward on channel
+    /// `channel`, which failed for `failure` or went through.
+    fn connection(channel: u32, failure: Option<&str>) -> String {
+        let mut text = format!(
+            "debug1: Connection to port 15432 forwarding to 172.18.0.4 port 5432 requested.\n\
+             debug1: channel {channel}: new direct-tcpip [direct-tcpip] (inactive timeout: 0.000000)\n"
+        );
+        if let Some(failure) = failure {
+            text.push_str(&format!(
+                "channel {channel}: open failed: connect failed: {failure}\n"
+            ));
+        }
+        text.push_str(&format!(
+            "debug1: channel {channel}: free: direct-tcpip: listening port 15432 for 172.18.0.4 port 5432, connect from 127.0.0.1 port 59966 to 127.0.0.1 port 15432, nchannels 3\n"
+        ));
+        text
+    }
+
+    #[test]
+    fn a_refusal_at_the_start_holds_until_a_connection_goes_through() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("db.log");
+        let started = "debug1: Local forwarding listening on 127.0.0.1 port 15432.\n";
+        fs::write(&log, started).unwrap();
+        assert_eq!(
+            connect_failure(&log, Some("Connection refused")).as_deref(),
+            Some("Connection refused")
+        );
+        fs::write(
+            &log,
+            format!("{started}{}", connection(2, Some("Connection refused"))),
+        )
+        .unwrap();
+        assert_eq!(
+            connect_failure(&log, Some("Connection refused")).as_deref(),
+            Some("Connection refused")
+        );
+        // The app listens now: the next connection goes through, on a reused channel number.
+        fs::write(
+            &log,
+            format!(
+                "{started}{}{}",
+                connection(2, Some("Connection refused")),
+                connection(2, None)
+            ),
+        )
+        .unwrap();
+        assert_eq!(connect_failure(&log, Some("Connection refused")), None);
+    }
+
+    #[test]
+    fn the_last_connection_that_ended_decides_the_failure() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("db.log");
+        fs::write(
+            &log,
+            format!(
+                "{}{}",
+                connection(2, None),
+                connection(2, Some("Connection timed out"))
+            ),
+        )
+        .unwrap();
+        assert_eq!(
+            connect_failure(&log, None).as_deref(),
+            Some("Connection timed out")
+        );
+        fs::write(
+            &log,
+            format!(
+                "{}{}",
+                connection(2, Some("Connection timed out")),
+                connection(3, None)
+            ),
+        )
+        .unwrap();
+        assert_eq!(connect_failure(&log, None), None);
+    }
+
+    #[test]
+    fn an_open_connection_clears_a_refusal_but_not_a_timeout() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("db.log");
+        // A refusal comes at once, so a connection still open after one went through; a
+        // timeout takes minutes, so one still open may yet time out.
+        let open = "debug1: Connection to port 15432 forwarding to 172.18.0.4 port 5432 requested.\n\
+                    debug1: channel 3: new direct-tcpip [direct-tcpip] (inactive timeout: 0.000000)\n";
+        fs::write(
+            &log,
+            format!("{}{open}", connection(2, Some("Connection refused"))),
+        )
+        .unwrap();
+        assert_eq!(connect_failure(&log, None), None);
+        fs::write(&log, open).unwrap();
+        assert_eq!(connect_failure(&log, Some("Connection refused")), None);
+        fs::write(
+            &log,
+            format!("{}{open}", connection(2, Some("Connection timed out"))),
+        )
+        .unwrap();
+        assert_eq!(
+            connect_failure(&log, None).as_deref(),
+            Some("Connection timed out")
+        );
+        // A connection opened before the refusal says nothing about after it.
+        fs::write(
+            &log,
+            format!("{open}{}", connection(2, Some("Connection refused"))),
+        )
+        .unwrap();
+        assert_eq!(
+            connect_failure(&log, None).as_deref(),
+            Some("Connection refused")
+        );
+    }
+
+    #[test]
+    fn a_running_record_keeps_the_start_probes_failure() {
+        let mut running = record(7, 9);
+        running.probe = Some("Connection refused".into());
+        let parsed = Record::parse(&Record::Running(running.clone()).render());
+        assert_eq!(parsed, Some(Record::Running(running)));
+        assert!(
+            Record::Running(record(7, 9))
+                .render()
+                .lines()
+                .all(|line| !line.starts_with("probe"))
+        );
+    }
+
+    #[test]
+    fn an_authentication_line_names_the_host() {
+        assert_eq!(
+            authenticated_to("Authenticated to prod.example ([192.0.2.1]:22) using \"publickey\"."),
+            Some("prod.example")
+        );
+        assert_eq!(
+            authenticated_to("Authenticated to prod.example (via proxy) using \"publickey\"."),
+            Some("prod.example")
+        );
+        assert_eq!(
+            authenticated_to("debug1: Authenticating to prod.example:22"),
+            None
+        );
+    }
+
+    #[test]
+    fn a_failure_reason_in_the_log_is_made_printable() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("api.log");
+        fs::write(
+            &log,
+            "channel 2: open failed: connect failed: Connection\u{1b}[31m refused\n",
+        )
+        .unwrap();
+        assert!(!connect_failure(&log, None).unwrap().contains('\u{1b}'));
+    }
+
+    #[test]
+    fn an_open_failure_line_gives_its_reason() {
+        assert_eq!(
+            open_failure("channel 0: open failed: connect failed: No route to host").as_deref(),
+            Some("No route to host")
+        );
+        assert_eq!(
+            open_failure("channel 0: open failed: administratively prohibited: open failed")
+                .as_deref(),
+            Some("administratively prohibited: open failed")
+        );
+        assert_eq!(
+            open_failure("debug2: channel 0: open confirm rwindow 0"),
+            None
+        );
     }
 
     #[test]

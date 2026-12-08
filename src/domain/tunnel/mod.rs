@@ -945,9 +945,58 @@ pub enum TunnelWarning {
     UnknownHost { host: String },
     /// Another saved tunnel uses the same port; only one of them can run at a time.
     CollidesWith { tunnel: String },
-    /// A running container forward whose log says the container refused a connection: nothing
-    /// listens on `port` at the address the forward reaches it.
-    NothingAnswers { port: u16, reference: String },
+    /// A running container forward whose log says a connection through it failed: ssh could
+    /// not open `address`, where it reaches `port` of `reference`, for `reason`, the last
+    /// reason the log gives (`Connection refused`, `Connection timed out`).
+    NothingAnswers {
+        port: u16,
+        reference: String,
+        address: Destination,
+        reason: String,
+    },
+}
+
+/// Why the host cannot open a connection to `address`, from the `reason` ssh gives
+/// (`Connection refused`, `Connection timed out`, `No route to host`, or Portico's own
+/// `timed out`): what follows `could not forward port … of …: ` in a refused start.
+pub fn unreachable_explanation(address: &Destination, reason: &str) -> String {
+    let socket = format!("{}:{}", bracketed(&address.host), address.port);
+    let lower = reason.to_ascii_lowercase();
+    if lower.contains("refused") {
+        format!(
+            "{socket} refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        )
+    } else if lower.contains("timed out") {
+        format!(
+            "{socket} did not answer; a firewall on the host or the container may be dropping the connection"
+        )
+    } else if [
+        "no route to host",
+        "network is unreachable",
+        "host is unreachable",
+    ]
+    .iter()
+    .any(|text| lower.contains(text))
+    {
+        format!("the host has no route to {}", address.host)
+    } else {
+        format!("{socket}: {reason}")
+    }
+}
+
+/// Whether `reason` says the host reached the address but nothing listens on the port: the
+/// one failure that can fix itself, once the app starts listening.
+pub fn refused(reason: &str) -> bool {
+    reason.to_ascii_lowercase().contains("refused")
+}
+
+/// The warning of a container forward started while nothing listens on its port yet.
+pub fn not_listening_warning(port: u16, reference: &str, address: &Destination) -> String {
+    format!(
+        "nothing listens on port {port} of {reference} yet ({}:{} refused the connection); connections fail until it does (an app that listens only on 127.0.0.1 inside its container cannot be reached)",
+        bracketed(&address.host),
+        address.port
+    )
 }
 
 impl fmt::Display for TunnelWarning {
@@ -963,9 +1012,15 @@ impl fmt::Display for TunnelWarning {
                 formatter,
                 "uses the same port as tunnel {tunnel}; only one of them can run at a time"
             ),
-            Self::NothingAnswers { port, reference } => write!(
+            Self::NothingAnswers {
+                port,
+                reference,
+                address,
+                reason,
+            } => write!(
                 formatter,
-                "started, but nothing answers on port {port} inside {reference}; an app that listens only on 127.0.0.1 inside its container cannot be reached"
+                "connections to port {port} of {reference} fail: {}",
+                unreachable_explanation(address, reason)
             ),
         }
     }
@@ -988,14 +1043,26 @@ pub struct TunnelReport {
 /// (`-f`) when `background`, with `-E <log>`; otherwise in the foreground with the log level
 /// raised to the lowest that logs the authentication, by which the start sees the forward come
 /// up (see `runtime::ready`), logging on standard error, which the caller sends to `log`, and
-/// naming `log` in a `LocalCommand` that never runs (`process::tunnel_marker`).
-pub fn start_args(log: &Path, host: &str, forward: &Forward, background: bool) -> Vec<OsString> {
+/// naming `log` in a `LocalCommand` that never runs (`process::tunnel_marker`). A forward to a
+/// container (`channels`) logs at `LogLevel=DEBUG1`, where each connection through it shows
+/// as a channel that fails or goes through (see `runtime::connect_failure`).
+pub fn start_args(
+    log: &Path,
+    host: &str,
+    forward: &Forward,
+    background: bool,
+    channels: bool,
+) -> Vec<OsString> {
     let mut args: Vec<OsString> = Vec::new();
     if background {
         args.push("-f".into());
     }
     args.push("-N".into());
-    let verbose = (!background).then_some("LogLevel=VERBOSE");
+    let verbose = if channels {
+        Some("LogLevel=DEBUG1")
+    } else {
+        (!background).then_some("LogLevel=VERBOSE")
+    };
     for option in [
         "ExitOnForwardFailure=yes",
         "BatchMode=yes",
@@ -1015,6 +1082,41 @@ pub fn start_args(log: &Path, host: &str, forward: &Forward, background: bool) -
     args.push("--".into());
     args.push(host.into());
     args
+}
+
+/// The `ssh` arguments that check `host` can open a connection to `destination` before a
+/// container forward starts: a `-W` stdio forward, logged at the level that shows the
+/// authentication and the channel opening or failing (`channel 0: open confirm`).
+pub fn reach_args(host: &str, destination: &Destination) -> Vec<OsString> {
+    let mut args: Vec<OsString> = vec!["-vv".into()];
+    for option in [
+        "BatchMode=yes",
+        "ControlMaster=no",
+        "ControlPath=none",
+        "RemoteCommand=none",
+        "PermitLocalCommand=no",
+        "ForwardAgent=no",
+        "ForwardX11=no",
+    ] {
+        args.push("-o".into());
+        args.push(option.into());
+    }
+    args.push("-W".into());
+    args.push(format!("{}:{}", bracketed(&destination.host), destination.port).into());
+    args.push("--".into());
+    args.push(host.into());
+    args
+}
+
+/// The `hostname` of an effective configuration (`ssh -G` output): the name ssh logs when it
+/// has authenticated to the host (`Authenticated to <hostname> (…`).
+pub fn effective_hostname(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (key, value) = line.trim().split_once(char::is_whitespace)?;
+        key.eq_ignore_ascii_case("hostname")
+            .then(|| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    })
 }
 
 /// The arguments of `ssh -G` that check `forward` through `host` and list what it would bind.
@@ -1274,15 +1376,93 @@ mod tests {
         }
     }
 
+    fn at(host: &str, port: u16) -> Destination {
+        Destination {
+            host: host.into(),
+            port,
+        }
+    }
+
     #[test]
-    fn nothing_answers_names_the_port_and_the_container() {
+    fn a_refused_connection_says_nothing_listens() {
+        let explained = unreachable_explanation(&at("172.18.0.4", 80), "Connection refused");
+        assert_eq!(
+            explained,
+            "172.18.0.4:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("172.18.0.4", 80), "connection REFUSED"),
+            explained
+        );
+    }
+
+    #[test]
+    fn a_timeout_suggests_a_firewall() {
+        let expected = "10.0.0.5:5432 did not answer; a firewall on the host or the container may be dropping the connection";
+        for reason in ["timed out", "Connection timed out", "connection Timed Out"] {
+            assert_eq!(
+                unreachable_explanation(&at("10.0.0.5", 5432), reason),
+                expected,
+                "{reason}"
+            );
+        }
+    }
+
+    #[test]
+    fn no_route_names_the_address_alone() {
+        for reason in [
+            "No route to host",
+            "Network is unreachable",
+            "Host is unreachable",
+            "no route to host",
+        ] {
+            assert_eq!(
+                unreachable_explanation(&at("10.0.0.5", 5432), reason),
+                "the host has no route to 10.0.0.5",
+                "{reason}"
+            );
+        }
+    }
+
+    #[test]
+    fn any_other_reason_is_given_as_is() {
+        assert_eq!(
+            unreachable_explanation(&at("10.0.0.5", 5432), "administratively prohibited"),
+            "10.0.0.5:5432: administratively prohibited"
+        );
+    }
+
+    #[test]
+    fn an_ipv6_address_is_bracketed_with_its_port() {
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "Connection refused"),
+            "[fd00::4]:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "timed out"),
+            "[fd00::4]:80 did not answer; a firewall on the host or the container may be dropping the connection"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "odd"),
+            "[fd00::4]:80: odd"
+        );
+        assert_eq!(
+            unreachable_explanation(&at("fd00::4", 80), "No route to host"),
+            "the host has no route to fd00::4"
+        );
+    }
+
+    #[test]
+    fn nothing_answers_says_connections_fail_and_why() {
         let warning = TunnelWarning::NothingAnswers {
             port: 80,
             reference: "web".into(),
+            address: at("172.18.0.4", 80),
+            reason: "Connection timed out".into(),
         };
         assert_eq!(
             warning.to_string(),
-            "started, but nothing answers on port 80 inside web; an app that listens only on 127.0.0.1 inside its container cannot be reached"
+            "connections to port 80 of web fail: 172.18.0.4:80 did not answer; a firewall on the host or the container may be dropping the connection"
         );
     }
 
@@ -1488,9 +1668,50 @@ mod tests {
     }
 
     #[test]
+    fn reach_args_open_a_stdio_forward_to_the_destination() {
+        let args = reach_args("prod", &at("172.18.0.4", 80));
+        assert_eq!(
+            args,
+            [
+                "-vv",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ControlMaster=no",
+                "-o",
+                "ControlPath=none",
+                "-o",
+                "RemoteCommand=none",
+                "-o",
+                "PermitLocalCommand=no",
+                "-o",
+                "ForwardAgent=no",
+                "-o",
+                "ForwardX11=no",
+                "-W",
+                "172.18.0.4:80",
+                "--",
+                "prod"
+            ]
+            .map(OsString::from)
+        );
+        let v6 = reach_args("prod", &at("fd00::4", 5432));
+        assert_eq!(v6[16], OsString::from("[fd00::4]:5432"));
+    }
+
+    #[test]
+    fn the_effective_config_gives_the_hostname() {
+        assert_eq!(
+            effective_hostname("user deploy\nHostName prod.example\nport 22\n").as_deref(),
+            Some("prod.example")
+        );
+        assert_eq!(effective_hostname("user deploy\nport 22\n"), None);
+    }
+
+    #[test]
     fn start_args_are_the_documented_command_line() {
         let forward = local("127.0.0.1:5432:localhost:5432");
-        let args = start_args(Path::new("/run/t/db.log"), "prod-db", &forward, true);
+        let args = start_args(Path::new("/run/t/db.log"), "prod-db", &forward, true, false);
         let args: Vec<_> = args.iter().map(|arg| arg.to_str().unwrap()).collect();
         assert_eq!(
             args,
@@ -1521,7 +1742,7 @@ mod tests {
     fn start_args_without_background_drop_f_raise_log_level_and_mark_the_log() {
         let forward = local("127.0.0.1:5432:localhost:5432");
         let log = Path::new("/run/t/db.log");
-        let args = start_args(log, "prod-db", &forward, false);
+        let args = start_args(log, "prod-db", &forward, false, false);
         let args: Vec<_> = args.iter().map(|arg| arg.to_str().unwrap()).collect();
         assert_eq!(
             args,
@@ -1550,9 +1771,23 @@ mod tests {
             ]
         );
         // In the background, the list stays exactly as before (see the test above).
-        let background = start_args(log, "prod-db", &forward, true);
+        let background = start_args(log, "prod-db", &forward, true, false);
         assert_eq!(background[0], "-f");
         assert!(!background.iter().any(|arg| arg == "LogLevel=VERBOSE"));
+    }
+
+    #[test]
+    fn a_forward_to_a_container_logs_its_connections() {
+        let forward = local("127.0.0.1:5432:172.18.0.4:5432");
+        let log = Path::new("/run/t/db.log");
+        for background in [true, false] {
+            let args = start_args(log, "prod-db", &forward, background, true);
+            let level: Vec<_> = args
+                .iter()
+                .filter(|arg| arg.to_str().unwrap().starts_with("LogLevel="))
+                .collect();
+            assert_eq!(level, ["LogLevel=DEBUG1"], "background: {background}");
+        }
     }
 
     #[test]
@@ -1593,5 +1828,29 @@ mod tests {
         );
         assert_eq!(saved_name_for("_w-80"), "w-80");
         assert_eq!(saved_name_for("w-80"), "w-80");
+    }
+    #[test]
+    fn only_a_refused_connection_can_fix_itself() {
+        assert!(refused("Connection refused"));
+        assert!(!refused("timed out"));
+        assert!(!refused("Connection timed out"));
+        assert!(!refused("No route to host"));
+    }
+
+    #[test]
+    fn the_not_listening_warning_names_the_port_and_brackets_ipv6() {
+        let v4 = Destination {
+            host: "172.18.0.4".into(),
+            port: 80,
+        };
+        assert_eq!(
+            not_listening_warning(80, "web", &v4),
+            "nothing listens on port 80 of web yet (172.18.0.4:80 refused the connection); connections fail until it does (an app that listens only on 127.0.0.1 inside its container cannot be reached)"
+        );
+        let v6 = Destination {
+            host: "fd00::4".into(),
+            port: 80,
+        };
+        assert!(not_listening_warning(80, "web", &v6).contains("([fd00::4]:80 refused"));
     }
 }

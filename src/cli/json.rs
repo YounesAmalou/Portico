@@ -882,9 +882,17 @@ fn tunnel_warning(warning: &TunnelWarning) -> Value {
         TunnelWarning::CollidesWith { tunnel } => {
             json!({ "kind": "collides-with", "tunnel": tunnel })
         }
-        TunnelWarning::NothingAnswers { port, reference } => {
-            json!({ "kind": "nothing-answers", "port": port, "reference": reference })
-        }
+        TunnelWarning::NothingAnswers {
+            port,
+            reference,
+            reason,
+            ..
+        } => json!({
+            "kind": "nothing-answers",
+            "port": port,
+            "reason": line(reason),
+            "reference": reference,
+        }),
     };
     value["message"] = json!(line(&warning.to_string()));
     value
@@ -935,8 +943,10 @@ mod tests {
         assert_eq!(results(started).1, ExitCode::FAILURE);
     }
 
+    /// `warning` is kept in `tunnel start --json` for compatibility (always `null` now that an
+    /// unreachable container refuses the start); the field still carries one when present.
     #[test]
-    fn a_start_result_carries_its_warning() {
+    fn a_start_result_carries_its_kept_warning_field() {
         let (_dir, app) = crate::cli::tunnels::tests::two_tunnels();
         let warned = start_result(
             &app,
@@ -1068,10 +1078,27 @@ mod tests {
                 TunnelWarning::CollidesWith {
                     tunnel: "pg".into(),
                 },
+                TunnelWarning::NothingAnswers {
+                    port: 80,
+                    reference: "web".into(),
+                    address: crate::domain::tunnel::Destination {
+                        host: "172.18.0.4".into(),
+                        port: 80,
+                    },
+                    reason: "Connection timed out".into(),
+                },
             ],
             temporary: false,
             reaches: "prod".into(),
         });
+        assert_eq!(value["warnings"][2]["kind"], "nothing-answers");
+        assert_eq!(value["warnings"][2]["port"], 80);
+        assert_eq!(value["warnings"][2]["reference"], "web");
+        assert_eq!(value["warnings"][2]["reason"], "Connection timed out");
+        assert_eq!(
+            value["warnings"][2]["message"],
+            "connections to port 80 of web fail: 172.18.0.4:80 did not answer; a firewall on the host or the container may be dropping the connection"
+        );
         assert_eq!(value["forward"]["target_port"], 5432);
         assert_eq!(value["warnings"][0]["kind"], "unknown-host");
         assert_eq!(value["warnings"][0]["host"], "prod");

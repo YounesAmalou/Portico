@@ -1596,8 +1596,10 @@ pub(super) mod tests {
         assert!(screen.any_running());
     }
 
+    /// `StartOutcome::Started`'s `warning` is kept (always `None` now that an unreachable
+    /// container refuses the start); one is still shown when present.
     #[test]
-    fn a_start_warning_is_appended_to_the_status_line() {
+    fn a_kept_start_warning_field_is_still_appended_to_the_status_line() {
         let mut screen = screen_with(vec![report("db", TunnelStatus::Stopped)]);
         screen.finish_start(
             "db",
@@ -2425,6 +2427,11 @@ pub(super) mod tests {
         running.warnings.push(TunnelWarning::NothingAnswers {
             port: 80,
             reference: "shop/api".into(),
+            address: crate::domain::tunnel::Destination {
+                host: "172.18.0.4".into(),
+                port: 80,
+            },
+            reason: "Connection refused".into(),
         });
         let screen = screen_with(vec![running]);
         let text: Vec<String> = screen
@@ -2440,7 +2447,7 @@ pub(super) mod tests {
         );
         assert!(
             text.iter().any(|line| line
-                .starts_with("Warning: started, but nothing answers on port 80 inside shop/api")),
+                == "Warning: connections to port 80 of shop/api fail: 172.18.0.4:80 refused the connection; nothing listens there (an app that listens only on 127.0.0.1 inside its container cannot be reached)"),
             "{text:?}"
         );
     }

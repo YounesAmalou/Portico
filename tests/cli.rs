@@ -1431,33 +1431,25 @@ fn tunnel_edit_changes_a_container_tunnel_and_turns_it_into_an_address_one() {
 }
 
 #[test]
-fn tunnel_start_prints_that_nothing_answers_on_its_own_line() {
+fn tunnel_start_refuses_a_container_the_host_cannot_reach() {
     let env = container_env(SHOP_API, false);
     let _stop = StopAll(&env);
-    let local = with_container_tunnel(&env);
+    with_container_tunnel(&env);
     std::fs::write(
-        env.home().parent().unwrap().join("start-log"),
-        "channel 2: open failed: connect failed: Connection refused\n",
+        env.home().parent().unwrap().join("probe"),
+        "printf 'Authenticated to resolved.example (via proxy) using publickey\\n' >&2\nprintf 'channel 0: open failed: connect failed: No route to host\\n' >&2\nexit 255\n",
     )
     .unwrap();
-    let output = stdout_of(env.run(["tunnel", "start", "api"]));
-    let lines: Vec<&str> = output.lines().collect();
-    assert_eq!(lines.len(), 2, "{output}");
-    assert!(
-        lines[0].starts_with(&format!(
-            "Started api (127.0.0.1:{local} \u{2192} shop/api:80 through prod), pid "
-        )),
-        "{output}"
-    );
-    assert_eq!(
-        lines[1],
-        "Warning: started, but nothing answers on port 80 inside shop/api; an app that listens only on 127.0.0.1 inside its container cannot be reached"
-    );
-    let starts = std::fs::read_to_string(env.home().parent().unwrap().join("ssh-calls")).unwrap();
-    assert!(
-        starts.contains(&format!("127.0.0.1:{local}:172.18.0.4:80")),
-        "{starts}"
-    );
+    env.run(["tunnel", "start", "api"])
+        .assert_exit_code_and_stderr_contains(
+            1,
+            "could not forward port 80 of shop/api: the host has no route to 172.18.0.4",
+        );
+    let starts =
+        std::fs::read_to_string(env.home().parent().unwrap().join("ssh-calls")).unwrap_or_default();
+    assert_eq!(starts, "");
+    let list = stdout_of(env.run(["tunnels"]));
+    assert!(!list.contains("running"), "{list}");
 }
 
 #[test]
