@@ -13,15 +13,26 @@ use std::{
 use super::process::terminate_process_tree;
 
 /// How long a new-terminal launcher may run before its launch counts as requested.
-pub(in crate::platform) const LAUNCH_GRACE: Duration = Duration::from_millis(500);
+const LAUNCH_GRACE: Duration = Duration::from_millis(500);
+
+/// [`LAUNCH_GRACE`], or in debug builds `PORTICO_LAUNCH_GRACE_MS` when set.
+///
+/// Test seam: a fake launcher that fails starts through a shell, which a loaded CI runner may
+/// take longer than [`LAUNCH_GRACE`] to start, so the tests wait longer for it.
+pub(in crate::platform) fn launch_grace() -> Duration {
+    cfg!(debug_assertions)
+        .then(|| std::env::var("PORTICO_LAUNCH_GRACE_MS").ok()?.parse().ok())
+        .flatten()
+        .map_or(LAUNCH_GRACE, Duration::from_millis)
+}
 
 /// How a launch request ended.
 #[derive(Debug)]
 pub enum Launch {
     /// The launcher accepted the request: it exited successfully, or was still running after
-    /// `LAUNCH_GRACE`.
+    /// the launch grace.
     Requested,
-    /// The launcher exited unsuccessfully within `LAUNCH_GRACE`.
+    /// The launcher exited unsuccessfully within the launch grace.
     Failed(ExitStatus),
 }
 
@@ -31,7 +42,7 @@ pub enum Launch {
 /// parsing and would take `--` as the command. The launcher's own exit status is the only signal
 /// available: it exits non-zero when it cannot find or start a terminal, but a terminal that
 /// stays open (or hands the window to a running instance later) is indistinguishable from one
-/// that is still starting. A launcher that fails within `LAUNCH_GRACE` is `Failed`; anything
+/// that is still starting. A launcher that fails within the launch grace is `Failed`; anything
 /// else is `Requested`, which promises only that the request was accepted.
 pub fn run(launcher: &Path, command: &[OsString]) -> io::Result<Launch> {
     let mut child = Command::new(launcher)
@@ -40,7 +51,7 @@ pub fn run(launcher: &Path, command: &[OsString]) -> io::Result<Launch> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
-    let deadline = Instant::now() + LAUNCH_GRACE;
+    let deadline = Instant::now() + launch_grace();
     loop {
         match child.try_wait() {
             Ok(Some(status)) if status.success() => return Ok(Launch::Requested),

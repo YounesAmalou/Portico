@@ -506,8 +506,10 @@ fn act(terminal: &mut Terminal, home: &Path, scenario: Scenario) {
             terminal.write(b",");
             // The overlay's settings path; the desktop integration is offered only on Linux.
             terminal.read_screen("settings.toml");
-            // Down twice reaches Podman; Space turns it off, written at once.
-            terminal.write(b"\x1b[B\x1b[B ");
+            // Down twice reaches Podman; Space turns it off, written at once. `j` rather than
+            // the arrow: Windows' console may split an arrow's escape sequence, and its lone
+            // Esc closes the overlay.
+            terminal.write(b"jj ");
             terminal.read_screen("[ ] Podman");
             terminal.write(ESC);
             terminal.wait_gone("settings.toml");

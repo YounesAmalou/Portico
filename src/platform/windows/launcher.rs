@@ -24,7 +24,7 @@ use windows_sys::Win32::{
 };
 
 use super::{
-    super::common::launcher::{LAUNCH_GRACE, Launch, open_url_with, run},
+    super::common::launcher::{Launch, launch_grace, open_url_with, run},
     process::keep_standard_handles,
 };
 
@@ -148,7 +148,7 @@ fn new_console(command: &[OsString]) -> io::Result<Launch> {
     };
     let handle = std::os::windows::io::AsRawHandle::as_raw_handle(&child);
     // SAFETY: `handle` is a valid process handle for the duration of the calls.
-    match unsafe { WaitForSingleObject(handle, LAUNCH_GRACE.as_millis() as u32) } {
+    match unsafe { WaitForSingleObject(handle, launch_grace().as_millis() as u32) } {
         WAIT_TIMEOUT => Ok(Launch::Requested),
         WAIT_OBJECT_0 => {
             let mut code = 0;
