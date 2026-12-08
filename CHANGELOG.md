@@ -7,6 +7,12 @@ may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-08
+
+### Fixed
+
+- Refuse a container forward whose target cannot be reached ([#97](https://github.com/YounesAmalou/Portico/pull/97))
+
 ## [0.8.0] - 2026-11-28
 
 ### Added
