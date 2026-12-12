@@ -7,6 +7,12 @@ may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-08
+
+### Fixed
+
+- Name a refusing jump host on Windows and make four tests machine-independent ([#99](https://github.com/YounesAmalou/Portico/pull/99))
+
 ## [0.8.1] - 2026-12-08
 
 ### Fixed
