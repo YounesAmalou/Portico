@@ -300,12 +300,13 @@ jobs:
   # ships, built by scripts/build-tray.sh. Footprint: the job fails when that archive is larger
   # than 4 MiB (4194304 bytes), about the size of `portico`'s own archive of the same target;
   # the app is expected at 1-2 MB. On macOS the packaged app's signature and version are
-  # checked too. Its steps run only when the tray needs them, as for the Linux job.
+  # checked too. Its steps run only when the tray needs them, as for the Linux job; without
+  # them it reports from Linux, as waiting for a scarce macOS runner can fail the run.
   tray-native:
     name: ${{ matrix.system }} (tray)
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ needs.changes.outputs.tray == 'false' && 'ubuntu-latest' || matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
