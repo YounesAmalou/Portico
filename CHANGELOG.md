@@ -7,6 +7,12 @@ may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
+### Added
+
+- Add an agent skill for using Portico from coding agents ([#103](https://github.com/YounesAmalou/Portico/pull/103))
+
 ## [0.8.2] - 2026-12-08
 
 ### Fixed
