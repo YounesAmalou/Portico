@@ -397,6 +397,16 @@ portico containers --on prod-db --json
 
 In JSON mode Portico never opens a picker or asks a question (a missing name is an error), never prompts for a password, writes nothing to stderr, and prints nothing the text output does not show: no key material and no credentials. The documents, their fields, the errors and the versioning rules are in [`docs/json-output.md`](docs/json-output.md).
 
+### Coding agents
+
+[`skills/portico/SKILL.md`](skills/portico/SKILL.md) teaches coding agents such as Claude Code, Codex, OpenCode and Copilot CLI to use Portico without a terminal: which commands print JSON, how to run a command on a host or in a container, and how to forward a port and stop it afterwards. From a clone of this repository, copy it to where your agents look for skills:
+
+```sh
+mkdir -p ~/.agents/skills ~/.claude/skills
+cp -r skills/portico ~/.agents/skills/                       # Codex, OpenCode, Copilot CLI, Pi
+ln -s ../../.agents/skills/portico ~/.claude/skills/portico  # Claude Code
+```
+
 ### Settings
 
 Press `,` in the TUI to open the settings. The overlay lists a checkbox for each tab that can be hidden (Tunnels, Docker, Podman and Proxmox; Hosts is always shown) and the desktop integration. `↑` / `↓` or `j` / `k` move, `Space` or `Enter` toggles a tab or runs an action, and `Esc` or `,` closes it. A hidden tab disappears from the tab bar, and neither the TUI nor the desktop panel runs its tool (`docker`, `podman` or `pct`) while it is hidden. The desktop integration shows what `portico desktop status` reports and offers **Install or update** and, once something is installed, **Uninstall**; each runs the same preview and confirmations as `portico desktop install` and `uninstall`. The desktop panel reads the same settings and hides the same tabs.
