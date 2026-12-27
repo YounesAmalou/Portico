@@ -38,6 +38,13 @@ Portico manages the user's OpenSSH hosts, tunnels and container access. Its alia
 
 Leave out `--on <alias>` in `containers` and `shell` for this machine.
 
+## Before you change anything on a host
+
+Apply your own permission rules to the remote command, not to the `ssh` in front of it: `ssh prod 'rm -rf /srv/app'` is an `rm -rf`. Being allowed to run `ssh` is not approval for what runs through it.
+
+- Commands that only read (logs, status, listings) need no extra approval beyond your own rules.
+- For any other command, show the user the host and the exact command, and wait for their yes before you run it. This includes commands inside containers and writes through a forwarded port. If you can't tell whether a command only reads, ask.
+
 ## Run a command in a container
 
 1. `portico containers --on prod --backend docker --json`, and match `.containers[]` on `project` and `service`, or on `name`.
