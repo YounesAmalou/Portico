@@ -4,10 +4,14 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { defineHastPlugin } from 'satteri';
 
-/** Where the site is served. The only thing to change for another domain or path. */
+/** Where the site is served when the host does not say; see `address`. */
 const SITE_URL = 'https://younesamalou.github.io/Portico/';
 
-const { origin, pathname } = new URL(process.env.SITE_URL ?? SITE_URL);
+/** Coolify's domains for the site, `a.example,b.example`, on some versions with a scheme or a port. */
+const domain = process.env.COOLIFY_FQDN?.split(',')[0]!.replace(/^https?:\/\//, '');
+const address = domain ? `https://${new URL(`https://${domain}`).hostname}/` : SITE_URL;
+
+const { origin, pathname } = new URL(address);
 const base = pathname.replace(/\/$/, '');
 const version = /^version = "(.+)"/m.exec(readFileSync('../Cargo.toml', 'utf8'))![1]!;
 

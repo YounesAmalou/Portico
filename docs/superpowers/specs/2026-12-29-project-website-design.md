@@ -70,9 +70,9 @@ Search is Pagefind, which builds a static index after the build and is loaded on
 
 ## Hosting
 
-`SITE_URL` in `site/astro.config.ts` is the one setting; origin and base path are derived from it. `.github/workflows/site.yml` builds and checks on pull requests that touch the site, `docs/json-output.md` or `Cargo.toml` (the install commands carry its version). It has read access only and publishes nothing. A change only to `site/` skips the Rust, macOS and Windows jobs of `ci.yml`.
+The address is the host's `COOLIFY_FQDN` (its first domain, without scheme or port), or else `SITE_URL` in `site/astro.config.ts`; origin and base path are derived from it. `.github/workflows/site.yml` builds and checks on pull requests that touch the site, `docs/json-output.md` or `Cargo.toml` (the install commands carry its version). It has read access only and publishes nothing. A change only to `site/` skips the Rust, macOS and Windows jobs of `ci.yml`.
 
-`site/Dockerfile` is what gets deployed: Bun builds the pages, nginx serves them at the root of a domain. The host (Coolify) builds it from the repository root with `SITE_URL` as a build argument; the build stops without it, so a site with the wrong canonical address cannot go out.
+`site/Dockerfile` is what gets deployed: Bun builds the pages, and `site/server.ts` serves them from memory at the root of a domain. Coolify builds it from the repository root and passes `COOLIFY_FQDN` itself; the build stops without it, so a site with the wrong canonical address cannot go out. Compression and TLS are left to the proxy in front.
 
 ## Risks
 

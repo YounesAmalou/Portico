@@ -22,7 +22,7 @@
 2. A flag that does not exist cannot appear in the docs. → `site/scripts/check.ts`, `tests/docs.rs`.
 3. A `site/`-only change runs no Rust, macOS or Windows job; an edited help snapshot still runs the doc guards. → `ci.yml` `changes` job.
 4. The published crate does not contain `site/`. → `tests/package.rs`, `Cargo.toml`.
-5. The site works under `/Portico/` and at a domain root. → build with both values of `SITE_URL`.
+5. The site works under `/Portico/` and at a domain root. → build with and without `COOLIFY_FQDN`.
 
 ## Tasks
 

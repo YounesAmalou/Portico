@@ -31,8 +31,8 @@ bun run build && bun run check  # types, links, anchors, and every command shown
 - The documentation pages are in `site/src/content/docs/`. The README still holds the same documentation, so a change to one belongs in the other until the README becomes the short entry point (see the roadmap). `docs/json-output.md` is rendered from where it is.
 - The command reference is rendered from `site/src/data/cli-help.txt`. A test compares it with the binary; after changing the command line, run `PORTICO_BLESS=1 cargo test --test docs` on Linux and commit the file.
 - The terminal on the landing page is `site/src/tui/`, a small copy of the TUI's screens with made-up hosts. When a screen changes, capture it again as `site/tests/fixtures/README.md` describes.
-- The address is `SITE_URL` in `site/astro.config.ts`. Another domain or path is a change to that line.
-- `site/Dockerfile` serves the built site with nginx, at the root of a domain. Build it from the repository root: `docker build -f site/Dockerfile --build-arg SITE_URL=https://portico.example/ .`
+- The address is the domain in `COOLIFY_FQDN` when the host sets it, otherwise `SITE_URL` in `site/astro.config.ts`.
+- `site/Dockerfile` builds the site and serves it with Bun (`site/server.ts`), at the root of a domain. Build it from the repository root: `docker build -f site/Dockerfile --build-arg COOLIFY_FQDN=portico.example .`
 
 ## Continuous integration and releases
 

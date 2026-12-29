@@ -35,9 +35,10 @@ jobs:
       # The site has to work at the root of a domain too.
       - run: bun run build && bun run check
         env:
-          SITE_URL: https://portico.example/
+          COOLIFY_FQDN: portico.example
       # The image the site is served from.
       - run: |
-          docker build -f site/Dockerfile --build-arg SITE_URL=https://portico.example/ -t site .
-          docker run --rm site nginx -t
+          docker build -f site/Dockerfile --build-arg COOLIFY_FQDN=portico.example -t site .
+          docker run -d -p 3000:3000 site
+          curl --retry 9 --retry-all-errors --retry-delay 1 -fsSL localhost:3000/docs/hosts | grep -q 'href="https://portico.example/docs/hosts/"'
         working-directory: .
