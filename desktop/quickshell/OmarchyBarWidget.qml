@@ -1,4 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Shapes
 import qs.Commons
 import qs.Ui
 
@@ -42,7 +44,17 @@ BarWidget {
         id: button
         anchors.fill: parent
         bar: root.bar
-        text: "󰣀"
+        // The logo in the bar's own colour, on a 12-pixel grid: the bar's default icon size.
+        iconComponent: Component {
+            Shape {
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: button.foreground
+                    PathSvg { path: "M6 0 12 3H0zM0 4h12v1H0zM1 6h2v4H1zM4 6h4v4H4zM9 6h2v4H9zM0 11h12v1H0z" }
+                }
+            }
+        }
         tooltipText: "Portico"
         useActiveColor: false
         onPressed: function (b) { root.toggle() }

@@ -89,7 +89,7 @@ Pure functions, no Qt and no I/O, so they can be tested against the golden files
 
 ### Theme
 
-`PorticoView` takes a `theme` object (`foreground`, `dim`, `accent`, `urgent`, `background`, `fontFamily`, `fontSize`). The Omarchy entries fill it from `qs.Commons` (`Color`, `Style`) and the bar, so the panel follows the Omarchy theme; `shell.qml` uses neutral dark defaults. The view's markers are plain Unicode (`●`, `▸`, `▾`), so it needs no icon font; only the Omarchy bar icon is a Nerd Font glyph, as Omarchy's own widgets are.
+`PorticoView` takes a `theme` object (`foreground`, `dim`, `accent`, `urgent`, `background`, `fontFamily`, `fontSize`). The Omarchy entries fill it from `qs.Commons` (`Color`, `Style`) and the bar, so the panel follows the Omarchy theme; `shell.qml` uses neutral dark defaults. The view's markers are plain Unicode (`●`, `▸`, `▾`), so it needs no icon font; the Omarchy bar icon is the Portico logo, drawn as a shape in the bar's colour.
 
 ## Out of scope
 
