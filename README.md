@@ -48,21 +48,31 @@ sudo pacman -U portico-X.Y.Z-1-x86_64.pkg.tar.zst
 
 Portico is not on the AUR yet, because the AUR is not accepting new accounts at the moment. Once it is there, `yay -S portico` will install it, built from the tagged source.
 
-### macOS (Homebrew)
+### macOS
+
+Download `portico-vX.Y.Z-aarch64-apple-darwin.tar.gz` (Apple silicon) or `portico-vX.Y.Z-x86_64-apple-darwin.tar.gz` (Intel) from the [latest release](https://github.com/YounesAmalou/Portico/releases/latest) and install it:
 
 ```sh
-brew install younesamalou/tap/portico
+tar -xzf portico-vX.Y.Z-aarch64-apple-darwin.tar.gz
+sudo mkdir -p /usr/local/bin
+sudo install -m 755 portico-vX.Y.Z-aarch64-apple-darwin/portico /usr/local/bin/portico
 ```
 
-The formula installs the release's prebuilt binary for Apple silicon or Intel. macOS ships the OpenSSH client Portico needs. The release tarballs (`portico-vX.Y.Z-aarch64-apple-darwin.tar.gz`, `…-x86_64-apple-darwin.tar.gz`) hold the same binary; it is not notarized, so a copy downloaded with a browser must have its quarantine removed (`xattr -d com.apple.quarantine portico`) before macOS runs it.
+or build it with Rust: [`cargo install portico-ssh`](#cargo). macOS ships the OpenSSH client Portico needs. The release's binary is not notarized, so a copy downloaded with a browser must have its quarantine removed (`xattr -d com.apple.quarantine portico`) before macOS runs it.
 
-### Windows (winget)
+Portico is not on Homebrew yet. Once its tap is published, `brew install younesamalou/tap/portico` will install the same binary.
+
+### Windows
+
+Download `portico-vX.Y.Z-x86_64-pc-windows-msvc.zip` (x64) or `portico-vX.Y.Z-aarch64-pc-windows-msvc.zip` (arm64) from the [latest release](https://github.com/YounesAmalou/Portico/releases/latest) and unpack it in PowerShell:
 
 ```powershell
-winget install YounesAmalou.Portico
+Expand-Archive portico-vX.Y.Z-x86_64-pc-windows-msvc.zip "$env:LOCALAPPDATA\Programs\Portico"
 ```
 
-The package installs the release's `portico.exe` for x64 or arm64 and puts `portico` on your `PATH`. Microsoft's moderators review the first submission of the package, so it may not be available yet; until then, use the zip from the release (below). Windows already ships the OpenSSH client Portico needs. The binary is not code-signed, so Windows SmartScreen may warn about a copy downloaded with a browser.
+then add that folder to your `PATH`; or build it with Rust: [`cargo install portico-ssh`](#cargo). Windows already ships the OpenSSH client Portico needs. The release's binary is not code-signed, so Windows SmartScreen may warn about a copy downloaded with a browser.
+
+Portico is not on winget yet. Once the package is accepted there, `winget install YounesAmalou.Portico` will install the same binary and put it on your `PATH`.
 
 On Windows:
 
@@ -277,7 +287,7 @@ The first time a host is tested its key is usually unknown. In a terminal, Porti
 
 ```text
 Agent: 1Password, ~/.1password/agent.sock, 3 keys
-Identity: ~/.ssh/github.pub: in agent (ED25519 SHA256:3/9rWBEcW/rifhH7XvLTSnlsXPJpccrkcu/8GpD/85o "GitHub")
+Identity: ~/.ssh/github.pub: in agent (ED25519 SHA256:Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGx5 "GitHub")
 Identity: ~/.ssh/id_work: missing (no such file)
 IdentitiesOnly: yes
 ```
