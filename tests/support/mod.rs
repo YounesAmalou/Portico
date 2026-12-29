@@ -497,12 +497,12 @@ if [ "$1" = -f ] || [ "$1" = -N ]; then
     {hold}
     exit 0
   fi
-  # Like ssh -f, the background process leads its own session. macOS has no setsid command,
-  # so Perl forks it there, and returns only once it leads its session and carries the
-  # arguments (the exec closes the pipe), as the setsid command has done by the time Portico
-  # looks.
+  # Like ssh -f, the background process leads its own session. This returns only once it does
+  # and carries the arguments, since Portico looks for it right away: the substitution ends
+  # when that process closes its output. macOS has no setsid command, so Perl forks it there
+  # (the exec closes the pipe).
   if command -v setsid >/dev/null; then
-    setsid sh -c 'sleep 60; exit 0' sh "$@" </dev/null >/dev/null 2>&1 &
+    : "$(setsid sh -c 'exec >/dev/null; sleep 60; exit 0' sh "$@" </dev/null 2>/dev/null &)"
   else
     perl -MPOSIX -e 'pipe(my $r, my $w) or die; defined(my $pid = fork) or die;
       if ($pid) {{ close $w; sysread($r, my $b, 1); exit 0 }}
