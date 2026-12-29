@@ -525,11 +525,11 @@ fn readme_documents_adoption() {
 
 #[test]
 fn the_release_pr_body_renders_with_the_pinned_release_plz() {
-    // release-plz 0.3.172 renders pr_body with Tera 2; a template it cannot parse stops
+    // release-plz 0.5.1 renders pr_body with Tera 2; a template it cannot parse stops
     // the release pull request from updating.
     let workflow = read(".github/workflows/release-plz.yml");
     assert_eq!(
-        workflow.matches("version: 0.3.172").count(),
+        workflow.matches("version: 0.5.1").count(),
         2,
         "both release-plz steps pin the version this test renders for"
     );
