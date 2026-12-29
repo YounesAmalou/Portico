@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="#1f2937"/>
-  <rect x="29" y="32" width="6" height="16" rx="1" fill="#38bdf8"/>
-  <g fill="#e5e7eb">
-    <path d="M32 10 L54 22 H10 Z"/>
-    <rect x="10" y="24" width="44" height="4" rx="1"/>
-    <rect x="14" y="30" width="5" height="18" rx="1"/>
-    <rect x="23.5" y="30" width="5" height="18" rx="1"/>
-    <rect x="35.5" y="30" width="5" height="18" rx="1"/>
-    <rect x="45" y="30" width="5" height="18" rx="1"/>
-    <rect x="8" y="50" width="48" height="5" rx="1"/>
-  </g>
+  <rect width="64" height="64" rx="13" fill="#12403a"/>
+  <path fill="#fafcf7" d="M32 9 56 23H8zM10 26h44v4H10zM13 33h8v15h-8zM43 33h8v15h-8zM8 51h48v5H8z"/>
+  <path fill="#f6b73c" d="M26 33h12v15H26z"/>
 </svg>
