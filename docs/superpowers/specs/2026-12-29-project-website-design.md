@@ -1,10 +1,10 @@
 # Project Website Design
 
-**Status:** Implemented; waits for the maintainer to enable GitHub Pages
+**Status:** Implemented; waits for the maintainer to deploy it
 
 ## Purpose
 
-Portico has no website. Its only user documentation is a README of more than 600 lines, which is a poor first impression and a poor manual. This slice implements the "Project website and documentation" item of `ROADMAP.md`: a static site in `site/`, built with Astro and published from CI, with a landing page and the user documentation on separate pages.
+Portico has no website. Its only user documentation is a README of more than 600 lines, which is a poor first impression and a poor manual. This slice implements the "Project website and documentation" item of `ROADMAP.md`: a static site in `site/`, built with Astro and checked in CI, with a landing page and the user documentation on separate pages.
 
 The reader is a developer or sysadmin who lives in a terminal. Within seconds they should know what Portico does, see that OpenSSH stays in charge, and be able to install it.
 
@@ -20,7 +20,7 @@ The reader is a developer or sysadmin who lives in a terminal. Within seconds th
 
 - Trimming the README. Several guards in `tests/docs.rs` require its full text, the packages and the crate ship it as their offline manual, and crates.io renders it. It stays whole and gains no link until the site is live.
 - Versioned documentation, a blog, analytics, translations.
-- Publishing: enabling Pages is a repository setting, left to the maintainer.
+- Publishing: creating the application on the host is left to the maintainer.
 
 ## Anti-goals
 
@@ -70,7 +70,9 @@ Search is Pagefind, which builds a static index after the build and is loaded on
 
 ## Hosting
 
-`SITE_URL` in `site/astro.config.ts` is the one setting; origin and base path are derived from it. `.github/workflows/site.yml` builds and checks on pull requests that touch the site, `docs/json-output.md` or `Cargo.toml` (the install commands carry its version), and deploys to Pages from `main`. Only the deploy job gets `pages: write` and `id-token: write`. A change only to `site/` skips the Rust, macOS and Windows jobs of `ci.yml`.
+`SITE_URL` in `site/astro.config.ts` is the one setting; origin and base path are derived from it. `.github/workflows/site.yml` builds and checks on pull requests that touch the site, `docs/json-output.md` or `Cargo.toml` (the install commands carry its version). It has read access only and publishes nothing. A change only to `site/` skips the Rust, macOS and Windows jobs of `ci.yml`.
+
+`site/Dockerfile` is what gets deployed: Bun builds the pages, nginx serves them at the root of a domain. The host (Coolify) builds it from the repository root with `SITE_URL` as a build argument; the build stops without it, so a site with the wrong canonical address cannot go out.
 
 ## Risks
 

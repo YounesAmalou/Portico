@@ -187,11 +187,11 @@ jobs:
   # container's, so the runner's own are named here. The limits make a hung test fail with the
   # log of what was running, instead of after GitHub's six hours. The job always runs and its
   # steps run only when Rust changed, so each `windows (...)` check reports on every pull
-  # request and can be required.
+  # request and can be required; without them it reports from Linux, which starts sooner.
   windows:
     needs: changes
     if: ${{ !cancelled() }}
-    runs-on: windows-latest
+    runs-on: ${{ needs.changes.outputs.rust == 'false' && 'ubuntu-latest' || 'windows-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false

@@ -1,5 +1,5 @@
-# Builds and checks the website in site/ on pull requests, and publishes it to GitHub Pages
-# from main.
+# Builds and checks the website in site/, only when something it is made from changes. The host
+# builds site/Dockerfile itself.
 name: Site
 
 on:
@@ -9,15 +9,13 @@ on:
     paths: &paths [site/**, docs/json-output.md, Cargo.toml, .github/workflows/site.yml]
   pull_request:
     paths: *paths
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: site-${{ github.ref }}
-  # A pull request needs only its last build; a running deployment is left to finish.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -36,24 +34,10 @@ jobs:
       - run: bun run check
       # The site has to work at the root of a domain too.
       - run: bun run build && bun run check
-        if: github.event_name == 'pull_request'
         env:
           SITE_URL: https://portico.example/
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: site/dist
-
-  deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      # The image the site is served from.
+      - run: |
+          docker build -f site/Dockerfile --build-arg SITE_URL=https://portico.example/ -t site .
+          docker run --rm site nginx -t
+        working-directory: .
