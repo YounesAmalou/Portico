@@ -23,3 +23,8 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+
+# Website build
+/site/node_modules/
+/site/dist/
+/site/.astro/

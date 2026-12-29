@@ -1,0 +1,28 @@
+ [1;7m1 Hosts[0m │ 2 │ 3 │ 4 │ 5
+┌Hosts /db──────┐┌Details──────────────────────┐
+│[7m✓ prod-[1;4mdb[0;7m  mana[0m││Ownership: managed           │
+│               ││Source:                      │
+│               ││/home/deploy/.ssh/portico/con│
+│               ││fig                          │
+│               ││                             │
+│               ││HostName                     │
+│               ││prod-db.example.com          │
+│               ││User         deploy          │
+│               ││Port         22              │
+│               ││ProxyJump    bastion         │
+│               ││                             │
+│               ││Agent        SSH agent · 1   │
+│               ││key                          │
+│               ││/run/user/1000/ssh-agent.sock│
+│               ││IdentityFile                 │
+│               ││~/.ssh/id_ed25519  ✓ in agent│
+│               ││ deploy@workstation          │
+│               ││Also offered none            │
+│               ││                             │
+│               ││Connection test:             │
+└───────────────┘└─────────────────────────────┘
+prod-db: authenticated as deploy@prod-db.example
+↑↓ move  / filter  Esc clear filter  a add  m
+export  e edit  x remove  r refresh  t test
+Enter connect  n new terminal  f forward  c
+containers  Tab/1-5 tabs  , settings  q quit

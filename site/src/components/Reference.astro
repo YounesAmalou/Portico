@@ -1,0 +1,89 @@
+---
+import snapshot from '../data/cli-help.txt?raw';
+import { commands, type Option } from '../data/cli.ts';
+import { url } from '../site.ts';
+
+const all = commands(snapshot).filter(({ name }) => name !== 'portico');
+/** `code` spans of the help text. */
+const marked = (text: string) =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll(/`([^`]+)`/g, '<code>$1</code>');
+const lists = ['arguments', 'options'] as const;
+const heading = { arguments: 'Arguments', options: 'Options' };
+const id = (name: string) => name.replaceAll(' ', '-');
+---
+
+{
+  all.map((command) => {
+    const Heading = command.name.split(' ').length > 2 ? 'h3' : 'h2';
+    return (
+      <>
+        <Heading id={id(command.name)}>
+          <code>{command.name}</code>
+          <a class="anchor" href={`#${id(command.name)}`} aria-label="Link to this section" data-pagefind-ignore>#</a>
+        </Heading>
+        <p>
+          <Fragment set:html={marked(command.about)} />.
+        </p>
+        <div class="command">
+          <pre tabindex="0" role="group" aria-label="Usage"><code>{command.usage}</code></pre>
+        </div>
+        {command.commands.length > 0 && (
+          <p>
+            Commands:{' '}
+            {command.commands.map(({ term }, i) => (
+              <>
+                {i > 0 && ', '}
+                <a href={url(`docs/cli-reference/#${id(`${command.name} ${term}`)}`)}><code>{term}</code></a>
+              </>
+            ))}.
+          </p>
+        )}
+        {lists.map((list) => command[list].length > 0 && (
+          <dl aria-label={heading[list]}>
+            {command[list].map(({ term, detail }: Option) => (
+              <div>
+                <dt><code>{term}</code></dt>
+                <dd set:html={marked(detail)} />
+              </div>
+            ))}
+          </dl>
+        ))}
+      </>
+    );
+  })
+}
+
+<style>
+  h2 code,
+  h3 code {
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  dl {
+    display: grid;
+    background: var(--slab);
+  }
+  dl + dl {
+    margin-top: 0.25rem;
+  }
+  dl div {
+    display: grid;
+    gap: 0.125rem 1.5rem;
+    padding: 0.625rem 1rem;
+  }
+  dl div:nth-child(even) {
+    background: light-dark(#e5ebe4, #0f2925);
+  }
+  dt {
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 40rem) {
+    dl div {
+      grid-template-columns: 17rem minmax(0, 1fr);
+    }
+  }
+</style>

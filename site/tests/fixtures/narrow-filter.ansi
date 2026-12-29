@@ -1,0 +1,32 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /db[7m [0m────────┐┌Details───────────────────────────┐
+│[7m  prod-[1;4mdb[0;7m  managed[0m││Ownership: managed                │
+│                  ││Source:                           │
+│                  ││/home/deploy/.ssh/portico/config  │
+│                  ││                                  │
+│                  ││HostName     prod-db.example.com  │
+│                  ││User         deploy               │
+│                  ││Port         22                   │
+│                  ││ProxyJump    bastion              │
+│                  ││                                  │
+│                  ││Agent        SSH agent · 1 key    │
+│                  ││/run/user/1000/ssh-agent.sock     │
+│                  ││IdentityFile ~/.ssh/id_ed25519  ✓ │
+│                  ││in agent  deploy@workstation      │
+│                  ││Also offered none                 │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+└──────────────────┘└──────────────────────────────────┘
+type to filter  ←→ move  Enter apply  Esc cancel

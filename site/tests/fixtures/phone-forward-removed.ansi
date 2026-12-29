@@ -1,0 +1,28 @@
+ 1 │ [1;7m2 Tunnels[0m │ 3 │ 4 │ 5
+┌Tunnels /─────────────┐┌Details───────────────┐
+│[7mdb       prod-db  127.[0m││Name:    db           │
+│grafana  web-01   127.││Reaches: prod-db      │
+│socks    bastion  sock││Host:    prod-db      │
+│                      ││Forward: local -L     │
+│                      ││127.0.0.1:5432:localho│
+│                      ││st:5432               │
+│                      ││Status:  [2mstopped[0m      │
+│                      ││Command: ssh -f -N -o │
+│                      ││ExitOnForwardFailure=y│
+│                      ││es -o BatchMode=yes -o│
+│                      ││ControlMaster=no -o   │
+│                      ││ControlPath=none -o   │
+│                      ││RemoteCommand=none -E │
+│                      ││/run/user/1000/portico│
+│                      ││/tunnels/db.log -L    │
+│                      ││127.0.0.1:5432:localho│
+│                      ││st:5432 -- prod-db    │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+└[2m running tunnels keep [0m┘└──────────────────────┘
+Stopped and removed _prod-db-5432
+↑↓ move  / filter  s start  a add  e edit  x
+remove  y copy  b open  r refresh  Tab/1-5 tabs
+, settings  q quit

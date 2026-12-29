@@ -26,7 +26,7 @@ Each slice keeps the requirements recorded in the v1 design (`docs/superpowers/s
 
 | Item | Prerequisite |
 |---|---|
-| Project website and documentation: a static site that presents Portico (what it is, install, a short tour) and holds the user documentation now living in the README, kept in this repository and published from CI | A choice of generator (a docs-oriented static site tool) and hosting (GitHub Pages is the default candidate); the README stays the short entry point. Whatever is built is verified on GitHub, not only locally |
+| Project website and documentation (`site/`) | Built, with its workflow; publishing waits until the maintainer turns on GitHub Pages. Once it is live, the README can become the short entry point and link to it |
 | AUR package `portico` (source build) | Built and merged; publishing is suspended until an AUR account and key exist. Then set the `aur` environment secret and re-run the failed job |
 | AUR package `portico-bin` (prebuilt binary) | Demand for faster installs; the source package ships first |
 | Homebrew tap `portico` (prebuilt macOS binaries) | Built and wired into the release; publishing waits until the tap repository `homebrew-tap` and the `homebrew` environment's `HOMEBREW_TAP_TOKEN` exist (see `docs/superpowers/specs/2026-11-24-macos-support-design.md`). Until then the release skips the tap |

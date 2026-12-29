@@ -1,0 +1,32 @@
+ 1 Hosts │ [1;7m2 Tunnels[0m │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Tunnels /─────────────────┐┌Details───────────────────┐
+│db       prod-db  127.0.0.││Name:    grafana          │
+│[7mgrafana  web-01   127.0.0.[0m││Reaches: web-01           │
+│socks    bastion  socks 10││Host:    web-01           │
+│                          ││Forward: local -L         │
+│                          ││127.0.0.1:3000:localhost:3│
+│                          ││000                       │
+│                          ││Status:  [38;5;2mrunning[39m — pid    │
+│                          ││253, since 06:27          │
+│                          ││Command: ssh -f -N -o     │
+│                          ││ExitOnForwardFailure=yes  │
+│                          ││-o BatchMode=yes -o       │
+│                          ││ControlMaster=no -o       │
+│                          ││ControlPath=none -o       │
+│                          ││RemoteCommand=none -E     │
+│                          ││/run/user/1000/portico/tun│
+│                          ││nels/grafana.log -L       │
+│                          ││127.0.0.1:3000:localhost:3│
+│                          ││000 -- web-01             │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+└[2m running tunnels keep runn[0m┘└──────────────────────────┘
+Started grafana (pid 253)
+↑↓ move  / filter  s stop  a add  e edit  x remove  y
+copy  b open  r refresh  Tab/1-5 tabs  , settings  q

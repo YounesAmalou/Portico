@@ -1,0 +1,493 @@
+---
+// The first screen: a portico. The terminal stands in the wide bay; the narrow bays are the local
+// ports of the demo's tunnels, and a door is open while its tunnel runs.
+import { VERSION } from '../site.ts';
+import { html } from '../tui/cells.ts';
+import { Demo } from '../tui/demo.ts';
+
+const demo = new Demo({ clock: () => '09:41' });
+/** The terminal sizes of the breakpoints below; one is shown at a time. */
+const sizes = [
+  ['phone', 48, 28],
+  ['tablet', 84, 26],
+  ['narrow', 56, 28],
+  ['wide', 120, 26],
+] as const;
+const doors = demo.tunnels.map(({ local, name, reaches }) => ({ port: local, name, reaches }));
+const running = new Set(demo.open.map(({ port }) => port));
+const actions = [
+  ['find', 'Find prod-db'],
+  ['tunnel', 'Open the db tunnel'],
+  ['containers', 'List containers on web-01'],
+  ['quit', 'Quit and see what stays open'],
+];
+---
+
+<section class="scene field" aria-label="Portico, playable">
+  <div class="lintel">
+    {doors.map(({ port, name }) => <p class="sign" data-sign={port}><b>{port}</b>{name}</p>)}
+    <p class="sign spare" data-sign=""><b>f</b>forward</p>
+    <p class="caption">
+      Portico {VERSION} with made-up hosts.{' '}
+      Each door is a tunnel’s local port, lit while the tunnel runs.
+      <span class="js">Press one.</span>
+    </p>
+  </div>
+
+  <div class="hall">
+    {
+      doors.map(({ port, name, reaches }) => (
+        <>
+          <i class="column"><span /></i>
+          <div class="bay" data-open={running.has(port) ? '' : undefined} data-port={port}>
+            <button class="door" type="button" aria-pressed={running.has(port) ? 'true' : 'false'}>
+              <span class="hidden">
+                {name}, port {port} to {reaches}
+              </span>
+              <span class="beyond" aria-hidden="true">{reaches}</span>
+              <i class="leaf" />
+            </button>
+            <i class="light" />
+          </div>
+        </>
+      ))
+    }
+    <i class="column"><span></span></i>
+    <div class="bay spare" data-port="">
+      <span class="door"><span class="beyond" aria-hidden="true"></span><i class="leaf"></i></span>
+      <i class="light"></i>
+    </div>
+    <i class="column"><span></span></i>
+  </div>
+
+  <div class="opening" data-ui>
+    <div
+      class="terminal"
+      tabindex="0"
+      role="application"
+      aria-label="Portico's terminal interface"
+      aria-describedby="terminal-help"
+    >
+      {
+        sizes.map(([name, width, height]) => (
+          <div class:list={['screen', name]} data-size={`${width}x${height}`} aria-hidden="true">
+            {demo.screen(width, height).map((row) => (
+              <div set:html={html(row)} />
+            ))}
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <i class="column last"><span></span></i>
+
+  <div class="step floor"></div>
+  <div class="step controls js">
+    <div class="actions">
+      {actions.map(([id, label]) => <button type="button" data-action={id}>{label}</button>)}
+    </div>
+    <div class="keys" role="group" aria-label="Keys"></div>
+    <p class="note" id="terminal-help">
+      <span class="typed">
+        Click the terminal and type. Arrows move, <kbd>/</kbd> filters, <kbd>s</kbd> starts a tunnel.
+        <kbd>1</kbd> to <kbd>5</kbd> switch tabs; <kbd>Tab</kbd> does too in Portico, but here it
+        leaves the terminal.
+      </span>
+      <span class="tapped">Tap a row, a tab, a door or a key.</span>
+    </p>
+    <p class="hidden" role="status" id="terminal-says"></p>
+  </div>
+</section>
+
+<style>
+  .scene {
+    /* The terminal decides the width; the bays share what it leaves. */
+    --cols: 48;
+    --fs: round(down, (100vw - 0.75rem) / 24, 0.25px);
+    --pad: 0px;
+    --column: 10px;
+    --lintel: 4.25rem;
+    display: grid;
+    grid-template-columns:
+      var(--side) repeat(4, var(--column) minmax(0, 1fr)) var(--column)
+      var(--side);
+    --side: var(--margin);
+    background: var(--wall);
+    transition: background-color 700ms var(--ease-out);
+  }
+  .lintel,
+  .hall {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+  .lintel {
+    grid-row: 1;
+    align-items: center;
+    min-height: var(--lintel);
+    background: var(--stone);
+    color: light-dark(#10231f, #eef1ec);
+    position: relative;
+    z-index: 1;
+    transition: background-color 700ms var(--ease-out);
+  }
+  .sign {
+    grid-row: 1;
+    text-align: center;
+    font-size: var(--small);
+    line-height: 1.15;
+  }
+  .sign:nth-child(1) {
+    grid-column: 3;
+  }
+  .sign:nth-child(2) {
+    grid-column: 5;
+  }
+  .sign:nth-child(3) {
+    grid-column: 7;
+  }
+  .sign:nth-child(4) {
+    grid-column: 9;
+  }
+  .sign b {
+    display: block;
+    font: 700 1.5rem / 1.05 var(--flare);
+    font-variant-numeric: tabular-nums;
+  }
+  .caption {
+    grid-row: 2;
+    grid-column: 2 / -2;
+    padding-block: 0.25rem 0.75rem;
+    font-size: var(--small);
+    line-height: 1.35;
+  }
+
+  .hall > :first-child {
+    grid-column-start: 2;
+  }
+  .hall {
+    grid-row: 2;
+    height: 8.5rem;
+    position: relative;
+  }
+  /* The shadow of the lintel, and to the right of every column: gone at night. */
+  .hall::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1.125rem;
+    background: var(--shade);
+  }
+  .column {
+    position: relative;
+    z-index: 1;
+    background: var(--stone);
+    transition: background-color 700ms var(--ease-out);
+  }
+  .column::before,
+  .column::after {
+    content: '';
+    position: absolute;
+    inset-inline: calc(var(--column) * -0.25);
+    height: calc(var(--column) * 0.45);
+    background: var(--stone);
+    transition: background-color 700ms var(--ease-out);
+  }
+  .column::before {
+    top: 0;
+  }
+  .column::after {
+    bottom: 0;
+  }
+  /* The flutes are two bars drawn beside themselves. */
+  .column span {
+    position: absolute;
+    inset: calc(var(--column) * 0.45) auto calc(var(--column) * 0.45) 23%;
+    width: 15%;
+    background: var(--flute);
+    box-shadow: calc(var(--column) * 0.39) 0 var(--flute);
+    transition:
+      background-color 700ms var(--ease-out),
+      box-shadow 700ms var(--ease-out);
+  }
+  .bay {
+    position: relative;
+    padding: 1.875rem calc(var(--column) * 0.45) 0;
+  }
+  .bay::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: calc(var(--column) * 0.45);
+    background: var(--shade);
+  }
+  .door {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+    container-type: size;
+    background: var(--lamp);
+    color: var(--lamp-ink);
+  }
+  .door:focus-visible {
+    outline-offset: -3px;
+    outline-width: 4px;
+  }
+  .beyond {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    writing-mode: vertical-rl;
+    rotate: 180deg;
+    font: 700 min(62cqw, 23cqh) / 1 var(--flare);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .leaf {
+    position: absolute;
+    inset: 0;
+    background: var(--door);
+    transform-origin: 0 50%;
+    transition: transform 620ms var(--ease-in-out);
+  }
+  .leaf::before,
+  .leaf::after {
+    content: '';
+    position: absolute;
+    inset: 9% 16% 54%;
+    background: light-dark(#123c36, #0d1f1c);
+  }
+  .leaf::after {
+    inset: 54% 16% 9%;
+  }
+  [data-open] .leaf {
+    transform: scaleX(0.09);
+  }
+  /* The light an open door throws on the floor. */
+  .light {
+    position: absolute;
+    z-index: 2;
+    top: 100%;
+    inset-inline: calc(var(--column) * 0.45);
+    height: var(--floor);
+    background: var(--lamp);
+    transform: scaleY(0);
+    transform-origin: 50% 0;
+    clip-path: polygon(0 0, 100% 0, 128% 100%, 28% 100%);
+    transition: transform 620ms var(--ease-in-out);
+  }
+  [data-open] .light {
+    transform: none;
+  }
+  @media (hover: hover) {
+    .bay:not([data-open]) button:hover .leaf {
+      transform: scaleX(0.9);
+    }
+    .bay[data-open] button:hover .leaf {
+      transform: scaleX(0.2);
+    }
+  }
+  .bay button:active .leaf {
+    transition-duration: 140ms;
+  }
+
+  .opening {
+    grid-row: 4;
+    grid-column: 1 / -1;
+    display: grid;
+    justify-content: center;
+    padding-block: var(--fs);
+    background: var(--term);
+  }
+  .terminal {
+    font-size: var(--fs);
+    cursor: text;
+    outline-offset: 4px;
+    touch-action: manipulation;
+  }
+  .screen:not(.phone) {
+    display: none;
+  }
+  .screen > :global(div) {
+    height: 1.25em;
+  }
+  .last {
+    display: none;
+  }
+
+  .scene {
+    --floor: 1.75rem;
+  }
+  .step {
+    grid-column: 1 / -1;
+    background: light-dark(#e1e8e0, #1c3f39);
+    transition: background-color 700ms var(--ease-out);
+  }
+  .floor {
+    grid-row: 3;
+    height: var(--floor);
+  }
+  .controls {
+    grid-row: 5;
+    display: grid;
+    gap: 0.875rem;
+    padding: 1.125rem var(--margin);
+    background: light-dark(#cdd8ce, #143631);
+    color: light-dark(#10231f, #eef1ec);
+    --focus: light-dark(#10231f, #f6b73c);
+  }
+  .actions,
+  .keys {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .controls button,
+  .controls :global(.key) {
+    min-height: 2.75rem;
+    padding: 0.375rem 0.875rem;
+    background: light-dark(#fafcf7, #28524b);
+    font: 600 var(--small) / 1.2 var(--text);
+    text-align: left;
+    transition: transform 140ms var(--ease-out);
+  }
+  .controls :global(.key) {
+    min-width: 2.75rem;
+    font-family: var(--mono);
+    background: var(--term);
+    color: var(--term-ink);
+  }
+  .controls button:active,
+  .controls :global(.key:active) {
+    transform: translateY(2px);
+  }
+  .controls button[data-on] {
+    background: var(--lamp);
+    color: var(--lamp-ink);
+  }
+  @media (hover: hover) {
+    .controls button:not([data-on]):hover {
+      background: light-dark(#10231f, #eef1ec);
+      color: light-dark(#eef1ec, #10231f);
+    }
+  }
+  .note {
+    font-size: var(--small);
+    line-height: 1.6;
+  }
+  .note :global(kbd) {
+    padding: 0 0.3em;
+    background: light-dark(#fafcf7, #28524b);
+    font-weight: 700;
+  }
+  .typed {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .keys,
+    .tapped {
+      display: none;
+    }
+    .typed {
+      display: inline;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .scene {
+      --cols: 84;
+      --column: 18px;
+      --fs: min(20px, round(down, (100vw - 4rem) / 42, 0.5px));
+    }
+    .hall {
+      height: 12rem;
+    }
+    .screen.phone {
+      display: none;
+    }
+    .screen.tablet {
+      display: block;
+    }
+  }
+
+  /* From here the terminal stands beside the doors. */
+  @media (min-width: 60rem) {
+    .scene {
+      --cols: 56;
+      --fs: 18px;
+      --pad: 1.25rem;
+      --column: 24px;
+      --lintel: 5.25rem;
+      --floor: 2.75rem;
+      --opening: calc(var(--cols) / 2 * var(--fs) + 2 * var(--pad));
+      grid-template-columns:
+        var(--side) repeat(4, var(--column) minmax(0, 1fr)) var(--column)
+        var(--opening) var(--column) var(--side);
+    }
+    .sign {
+      font-size: 1rem;
+    }
+    .sign b {
+      font-size: clamp(1.5rem, 2.1vw, 2.5rem);
+    }
+    .caption {
+      grid-row: 1;
+      grid-column: 11;
+      padding: 0 var(--pad);
+      font-size: 1rem;
+    }
+    .hall {
+      grid-column: 1 / -4;
+      height: auto;
+    }
+    .opening {
+      grid-row: 2;
+      grid-column: 11;
+      padding-block: var(--pad);
+    }
+    .last {
+      display: block;
+      grid-row: 2;
+      grid-column: 12;
+    }
+    .floor {
+      grid-row: 3;
+    }
+    .controls {
+      grid-row: 4;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--gutter);
+    }
+    .keys:not(:empty) {
+      grid-column: 1 / -1;
+      grid-row: 2;
+    }
+    .screen.tablet {
+      display: none;
+    }
+    .screen.narrow {
+      display: block;
+    }
+  }
+  @media (min-width: 80rem) {
+    .scene {
+      --cols: 120;
+      --fs: clamp(13px, round(down, 0.98vw, 1px), 22px);
+      --column: clamp(18px, 1.6vw, 40px);
+    }
+    .screen.narrow {
+      display: none;
+    }
+    .screen.wide {
+      display: block;
+    }
+  }
+</style>
+
+<script>
+  import '../tui/page.ts';
+</script>

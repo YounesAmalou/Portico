@@ -1,0 +1,26 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /─────────────────────────────────┐┌Trust host key──────────────────────────────────────────────────────────────┐
+│  bastion  external                     ││build.example.com presents an ED25519 key with fingerprint                  │
+│[7m  build  external                       [0m││SHA256:qF9fLNlUmHC5+Q2IHDyEvkFNGHjzalRHmznVeXTUo0s                          │
+│  prod-db  managed                      ││Compare it with the fingerprint from the server's administrator or console. │
+│  pve  managed                          ││                                                                            │
+│  staging  managed                      ││Trust it and test again? y/N                                                │
+│  web-01  managed                       ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+└────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────┘
+y trust and test again  n/Esc keep it untrusted

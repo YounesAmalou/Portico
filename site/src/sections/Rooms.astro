@@ -1,0 +1,138 @@
+---
+// A shell in a container on a host: a door in the wall, and in the room behind it another door.
+---
+
+<section class="rooms field" aria-labelledby="rooms" data-reveal>
+  <div class="text">
+    <h2 id="rooms">A shell in any container</h2>
+    <p>
+      Portico asks Docker, Podman or a Proxmox VE node what is running, groups it by Compose project,
+      and opens bash in the one you pick, or sh where there is no bash. Nothing is installed on the
+      host or in the container.
+    </p>
+    <p>
+      A service keeps its name when a deploy replaces the container, so <code>shop/web</code> works
+      tomorrow too. With replicas, add the number: <code>shop/api#2</code>.
+    </p>
+  </div>
+  <div class="door host">
+    <div class="room">
+      <p class="name">web-01</p>
+      <pre tabindex="0" role="group" aria-label="Output of portico containers"><b>$ portico containers --on web-01</b>
+shop
+  api#1     Up 3 days (healthy)
+  api#2     Up 3 days (healthy)
+  postgres  Up 12 days (healthy)
+  web       Up 3 days
+Other
+  uptime    Up 12 days (healthy)</pre>
+      <div class="door container">
+        <div class="room">
+          <p class="name">shop/web</p>
+          <p class="command-line"><code>portico shell shop/web <span>--on web-01</span></code></p>
+        </div>
+        <i class="leaf"></i>
+      </div>
+    </div>
+    <i class="leaf"></i>
+  </div>
+</section>
+
+<style>
+  .rooms {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2.5rem, 6vw, 4rem) var(--gutter);
+    padding: clamp(4rem, 9vw, 8rem) var(--margin) 0;
+    background: var(--wall);
+  }
+  .text {
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
+  }
+  h2 {
+    max-width: 8em;
+  }
+  .text p {
+    max-width: 34rem;
+  }
+  /* A door is a stone frame that stands on the floor; its leaf slides away. */
+  .door {
+    --frame: clamp(0.625rem, 1.4vw, 1.5rem);
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: solid var(--stone);
+    border-width: var(--frame) var(--frame) 0;
+  }
+  .room {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    background: var(--door);
+    padding: clamp(1rem, 2.2vw, 2rem);
+    padding-bottom: 0;
+    gap: 1rem;
+  }
+  .name {
+    font: 700 clamp(1.75rem, 3.4vw, 3.5rem) / 1 var(--flare);
+    letter-spacing: -0.02em;
+  }
+  pre {
+    overflow-x: auto;
+    font-size: 1rem;
+    line-height: 1.5;
+    color: #b4c8be;
+  }
+  pre b {
+    font-weight: 400;
+    color: var(--field-ink);
+  }
+  .command-line span {
+    white-space: nowrap;
+  }
+  .container {
+    align-self: end;
+  }
+  .container > .room {
+    background: var(--lamp);
+    color: var(--lamp-ink);
+    min-height: clamp(13rem, 24vw, 26rem);
+    align-content: space-between;
+    padding-bottom: clamp(1rem, 2.2vw, 2rem);
+  }
+  .container .name {
+    font-size: clamp(2.25rem, 4.7vw, 6.5rem);
+  }
+  .leaf {
+    position: absolute;
+    inset: 0;
+    background: var(--door);
+    transform: scaleX(0.035);
+    transform-origin: 0 50%;
+    transition: transform 1100ms var(--ease-in-out);
+  }
+  .container > .leaf {
+    background: #061a17;
+    transition-delay: 450ms;
+  }
+  :global([data-js]) .rooms:not([data-in]) .leaf {
+    transform: none;
+  }
+  @media (min-width: 60rem) {
+    .rooms {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    .text {
+      padding-bottom: clamp(4rem, 9vw, 8rem);
+    }
+    .host > .room {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: clamp(1.5rem, 3vw, 3rem);
+    }
+    .host > .room > .name {
+      grid-column: 1 / -1;
+    }
+  }
+</style>

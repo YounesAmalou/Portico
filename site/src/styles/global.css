@@ -1,0 +1,349 @@
+@font-face {
+  font-family: Commissioner;
+  src: url('../assets/fonts/commissioner-text.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Commissioner Flare';
+  src: url('../assets/fonts/commissioner-flare.woff2') format('woff2');
+  font-weight: 400 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: Iosevka;
+  src: url('../assets/fonts/iosevka-400.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Iosevka;
+  src: url('../assets/fonts/iosevka-700.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+/* The system's own monospace at Iosevka's width, so nothing moves when Iosevka arrives. */
+@font-face {
+  font-family: 'Mono fallback';
+  src: local('Liberation Mono'), local('LiberationMono'), local('Courier New'), local('CourierNewPSMT'),
+    local('Menlo-Regular'), local('DejaVu Sans Mono'), local('DejaVuSansMono');
+  size-adjust: 83.3%;
+}
+/* The box-drawing characters and arrows, fetched only by pages that show the interface. */
+@font-face {
+  font-family: Iosevka;
+  src: url('../assets/fonts/iosevka-box-400.woff2') format('woff2');
+  unicode-range: U+2011-2012, U+2015, U+201B, U+2190, U+2192, U+2318, U+2500-257F, U+25B8, U+25CF,
+    U+2713, U+2717;
+  font-display: swap;
+}
+@font-face {
+  font-family: Iosevka;
+  src: url('../assets/fonts/iosevka-box-700.woff2') format('woff2');
+  font-weight: 700;
+  unicode-range: U+2011-2012, U+2015, U+201B, U+2190, U+2192, U+2318, U+2500-257F, U+25B8, U+25CF,
+    U+2713, U+2717;
+  font-display: swap;
+}
+
+/* Day and night at the same building. */
+:root {
+  color-scheme: light dark;
+
+  --ground: light-dark(#eef1ec, #0b1716);
+  --slab: light-dark(#dbe3db, #12302c);
+  --ink: light-dark(#10231f, #e4ebe4);
+  --soft: light-dark(#455a51, #a6b8af);
+  --stone: light-dark(#fafcf7, #41655d);
+  --flute: light-dark(#d3ddd3, #2c4b45);
+  --wall: light-dark(#1f5a4e, #143a35);
+  --shade: light-dark(#154339, #143a35);
+  --door: light-dark(#0c2d29, #071110);
+  --field: light-dark(#12403a, #102d29);
+  --field-ink: #eef1ec;
+  --field-soft: #b4c8be;
+  --lamp: #f6b73c;
+  --lamp-ink: #10231f;
+  --term: #0a1a18;
+  /* A block of commands: a step away from the ground in both themes. */
+  --block: light-dark(#0a1a18, #17332e);
+  --term-ink: #e4ebe4;
+  --term-soft: #93a8a0;
+  --good: #7fd6a0;
+  --bad: #f5907e;
+  --warn: #f3cd6d;
+  --busy: #7fd0d8;
+  --focus: light-dark(#10231f, #f6b73c);
+
+  --flare: 'Commissioner Flare', Commissioner, Georgia, serif;
+  --text: Commissioner, 'Segoe UI', system-ui, sans-serif;
+  --mono: Iosevka, 'Mono fallback', ui-monospace, 'Cascadia Mono', Menlo, monospace;
+
+  --small: 0.9375rem;
+  --body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --head: clamp(2.125rem, 1.2rem + 3.6vw, 4.5rem);
+
+  --margin: max(clamp(1rem, 2.2vw, 2rem), (100vw - 150rem) / 2);
+  --gutter: clamp(1rem, 2.4vw, 2.5rem);
+  --section: clamp(6rem, 13vw, 12rem);
+  --bar: 4rem;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  text-size-adjust: 100%;
+  scroll-padding-top: 6rem;
+}
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 var(--body) / 1.55 var(--text);
+  font-kerning: normal;
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+h3,
+h4,
+p,
+figure,
+pre,
+ul,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--flare);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+h2 {
+  font-size: var(--head);
+}
+ul[class],
+ol[class] {
+  padding: 0;
+  list-style: none;
+}
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  cursor: pointer;
+}
+code,
+kbd,
+pre,
+samp {
+  font-family: var(--mono);
+  font-size: 1em;
+}
+a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--lamp);
+  text-decoration-thickness: 0.16em;
+  text-underline-offset: 0.18em;
+}
+@media (hover: hover) {
+  a:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+::selection {
+  background: var(--lamp);
+  color: var(--lamp-ink);
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.wrap {
+  padding-inline: var(--margin);
+}
+/* A dark field, by day and by night. */
+.field {
+  --focus: var(--lamp);
+  background: var(--field);
+  color: var(--field-ink);
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.5rem 1.375rem;
+  background: var(--lamp);
+  color: var(--lamp-ink);
+  font-weight: 650;
+  text-decoration: none;
+  transition: transform 140ms var(--ease-out);
+}
+.button:active {
+  transform: translateY(2px);
+}
+@media (hover: hover) {
+  .button:hover {
+    background: var(--ink);
+    color: var(--ground);
+  }
+}
+
+/* A command with its copy button. */
+.command {
+  display: flex;
+  align-items: stretch;
+  background: var(--block);
+  color: var(--term-ink);
+  --focus: var(--lamp);
+}
+.command pre {
+  flex: 1;
+  min-width: 0;
+  padding: 0.875rem 1rem;
+  overflow-x: auto;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.copy {
+  flex: none;
+  min-width: 4.75rem;
+  padding: 0 0.875rem;
+  background: light-dark(#17332f, #24473f);
+  color: var(--term-ink);
+  font: 600 var(--small) / 1 var(--text);
+  transition:
+    background-color 180ms,
+    color 180ms;
+}
+.copy[data-copied] {
+  background: var(--lamp);
+  color: var(--lamp-ink);
+}
+@media (hover: hover) {
+  .copy:not([data-copied]):hover {
+    background: #356259;
+  }
+}
+/* Without JavaScript nothing can be copied, moved or toggled. */
+:root:not([data-js]) .js {
+  display: none !important;
+}
+
+/* What the interface draws with; see src/tui/cells.ts. */
+.screen {
+  color: var(--term-ink);
+  font: 400 1em / 1.25 var(--mono);
+  font-variant-ligatures: none;
+  text-rendering: geometricPrecision;
+  white-space: pre;
+}
+.screen .b {
+  font-weight: 700;
+}
+.screen .u {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.screen .d {
+  color: var(--term-soft);
+}
+.screen .g {
+  color: var(--good);
+}
+.screen .e {
+  color: var(--bad);
+}
+.screen .y {
+  color: var(--warn);
+}
+.screen .c {
+  color: var(--busy);
+}
+.screen .r {
+  background: var(--term-ink);
+  color: var(--term);
+}
+.screen .r.d {
+  background: var(--term-ink);
+  color: #41544d;
+}
+.screen .r.g {
+  background: var(--good);
+}
+.screen .r.y {
+  background: var(--warn);
+}
+.screen .r.c {
+  background: var(--busy);
+}
+
+/* Pages of the site follow one another like rooms: the bar stays, the rest changes. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: var(--ease-out);
+}
+.bar {
+  view-transition-name: bar;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}

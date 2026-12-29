@@ -1,0 +1,83 @@
+---
+import Scene from '../components/Scene.astro';
+import Base from '../layouts/Base.astro';
+import Adopt from '../sections/Adopt.astro';
+import Beam from '../sections/Beam.astro';
+import Find from '../sections/Find.astro';
+import Install from '../sections/Install.astro';
+import Outside from '../sections/Outside.astro';
+import Rooms from '../sections/Rooms.astro';
+import Trust from '../sections/Trust.astro';
+import { url } from '../site.ts';
+---
+
+<Base
+  title="Portico: a terminal UI for your OpenSSH hosts"
+  description="A keyboard-first terminal UI and CLI for OpenSSH hosts, the containers on them and the tunnels through them. OpenSSH still makes every connection."
+>
+  <main id="main">
+    <div class="top wrap">
+      <h1>One door to every SSH host</h1>
+      <div class="say">
+        <p>
+          Portico is a keyboard-first terminal UI and CLI for your OpenSSH hosts, the containers on
+          them and the tunnels through them. OpenSSH still makes every connection.
+        </p>
+        <p class="go">
+          <a class="button" href="#install">Install Portico</a>
+          <a href={url('docs/')}>Read the docs</a>
+        </p>
+      </div>
+    </div>
+    <Scene />
+    <Find />
+    <Rooms />
+    <Beam />
+    <Adopt />
+    <Trust />
+    <Outside />
+    <Install />
+  </main>
+  <script>
+    import '../reveal.ts';
+  </script>
+</Base>
+
+<style>
+  .top {
+    padding-block: clamp(1rem, 2.4vw, 2.25rem) clamp(1.75rem, 3vw, 3rem);
+  }
+  h1 {
+    /* One line that ends at the right margin; two on a phone. */
+    font-size: min(calc((100vw - 2 * var(--margin)) / 12.05), 14rem);
+    line-height: 0.95;
+    letter-spacing: -0.035em;
+    font-weight: 750;
+  }
+  @media (max-width: 40rem) {
+    h1 {
+      max-width: 7em;
+      font-size: calc((100vw - 2 * var(--margin)) / 6.75);
+    }
+  }
+  .say {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem var(--gutter);
+    margin-top: clamp(1.125rem, 2vw, 2rem);
+  }
+  .say p:first-child {
+    max-width: 38rem;
+    flex: 1 1 22rem;
+    font-size: clamp(1.0625rem, 0.95rem + 0.5vw, 1.375rem);
+    line-height: 1.45;
+  }
+  .go {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+  }
+</style>

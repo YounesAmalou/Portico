@@ -1,0 +1,28 @@
+ [1;7m1 Hosts[0m │ 2 │ 3 │ 4 │ 5
+┌Hosts /────────┐┌Details──────────────────────┐
+│  bastion  exte││Ownership: managed           │
+│  build  extern││Source:                      │
+│[7m✓ prod-db  mana[0m││/home/deploy/.ssh/portico/con│
+│  pve  managed ││fig                          │
+│  staging  mana││                             │
+│  web-01  manag││HostName                     │
+│               ││prod-db.example.com          │
+┌Forward a port of prod-db─────────────────────┐
+│> Remote port: [7m [0m                              │
+│               ┌──────────────────────┐       │
+│               │[7m> 5432  loopback only [0m│       │
+│               │  9100                │       │
+│               └──────────────────────┘       │
+│  Local port:                                 │
+│                                              │
+│                                              │
+│[2m↑↓ choose  Enter pick  Esc close[0m              │
+└──────────────────────────────────────────────┘
+│               ││                             │
+│               ││Connection test:             │
+│               ││authenticated as             │
+└───────────────┘└─────────────────────────────┘
+↑↓ move  / filter  a add  m export  e edit  x
+remove  r refresh  t test  Enter connect  n new
+terminal  f forward  c containers  Tab/1-5 tabs
+, settings  q quit

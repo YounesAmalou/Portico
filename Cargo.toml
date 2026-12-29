@@ -18,6 +18,7 @@ exclude = [
     "packaging/aur/",
     "packaging/arch/",
     "desktop/tray/",
+    "site/",
     "skills/",
     "desktop/quickshell/tests/",
     "desktop/quickshell/preview.png",

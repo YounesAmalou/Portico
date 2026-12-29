@@ -1,0 +1,26 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /db───────────────────────────────┐┌Details─────────────────────────────────────────────────────────────────────┐
+│[7m✓ prod-[1;4mdb[0;7m  managed                      [0m││Ownership: managed                                                          │
+│                                        ││Source: /home/deploy/.ssh/portico/config                                    │
+│                                        ││                                                                            │
+│                                        ││HostName     prod-db.example.com                                            │
+│                                        ││User         deploy                                                         │
+│                                        ││Port         22                                                             │
+│                                        ││ProxyJump    bastion                                                        │
+│                                        ││                                                                            │
+│                                        ││Agent        SSH agent · 1 key  /run/user/1000/ssh-agent.sock               │
+│                                        ││IdentityFile ~/.ssh/id_ed25519  ✓ in agent  deploy@workstation              │
+│                                        ││Also offered none                                                           │
+│                                        ││                                                                            │
+│                                        ││Connection test: authenticated as deploy@prod-db.example.com:22 via bastion │
+│                                        ││(publickey) at 06:26                                                        │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+└────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────┘
+prod-db: authenticated as deploy@prod-db.example.com:22 via bastion (publickey)
+↑↓ move  / filter  Esc clear filter  a add  m export  e edit  x remove  r refresh  t test  Enter connect  n new terminal
+f forward  c containers  Tab/1-5 tabs  , settings  q quit

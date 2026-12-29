@@ -1,0 +1,28 @@
+ [1;7m1 Hosts[0m │ 2 │ 3 │ 4 │ 5
+┌Hosts /────────┐┌Details──────────────────────┐
+│  bastion  exte││Ownership: managed           │
+│  build  extern││Source:                      │
+│[7m✓ prod-db  mana[0m││/home/deploy/.ssh/portico/con│
+│  pve  managed ││fig                          │
+│  staging  mana││                             │
+│  web-01  manag││HostName                     │
+│               ││prod-db.example.com          │
+│               ││User         deploy          │
+│               ││Port         22              │
+│               ││ProxyJump    bastion         │
+│               ││                             │
+│               ││Agent        SSH agent · 1   │
+│               ││key                          │
+│               ││/run/user/1000/ssh-agent.sock│
+│               ││IdentityFile                 │
+│               ││~/.ssh/id_ed25519  ✓ in agent│
+│               ││ deploy@workstation          │
+│               ││Also offered none            │
+│               ││                             │
+│               ││Connection test:             │
+│               ││authenticated as             │
+└───────────────┘└─────────────────────────────┘
+↑↓ move  / filter  a add  m export  e edit  x
+remove  r refresh  t test  Enter connect  n new
+terminal  f forward  c containers  Tab/1-5 tabs
+, settings  q quit

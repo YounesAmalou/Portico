@@ -78,6 +78,9 @@ jobs:
                 desktop/tray/*) docs=true ;;
                 # The binary embeds the panel's files, and the doc guards read them.
                 desktop/*) rust=true docs=true ;;
+                # The website has its own workflow; a doc guard compares its command reference.
+                site/src/data/cli-help.txt) docs=true ;;
+                site/*) ;;
                 *.md | docs/*) docs=true ;;
                 *) rust=true ;;
               esac

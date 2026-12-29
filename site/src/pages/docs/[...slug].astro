@@ -1,0 +1,476 @@
+---
+import { render } from 'astro:content';
+import Reference from '../../components/Reference.astro';
+import Search from '../../components/Search.astro';
+import snapshot from '../../data/cli-help.txt?raw';
+import { commands } from '../../data/cli.ts';
+import { pages, type Page } from '../../data/pages.ts';
+import Base from '../../layouts/Base.astro';
+import { REPOSITORY } from '../../site.ts';
+
+export async function getStaticPaths() {
+  return (await pages()).map((page) => ({
+    params: { slug: page.id === 'getting-started' ? undefined : page.id },
+    props: { page },
+  }));
+}
+
+const { page } = Astro.props as { page: Page };
+const all = await pages();
+const at = all.findIndex(({ id }) => id === page.id);
+const [previous, next] = [all[at - 1], all[at + 1]];
+const { Content, headings } = await render(page.entry);
+const reference = page.id === 'cli-reference';
+const contents = [
+  ...headings
+    .filter(({ depth }) => depth === 2 || depth === 3)
+    // The link each heading ends with is not part of its text.
+    .map(({ slug, text, depth }) => ({ slug, text: text.replace(/#$/, ''), depth })),
+  ...(reference
+    ? commands(snapshot)
+        .slice(1)
+        .map(({ name }) => ({
+          slug: name.replaceAll(' ', '-'),
+          text: name.replace('portico ', ''),
+          depth: name.split(' ').length > 2 ? 3 : 2,
+        }))
+    : []),
+];
+const source =
+  page.id === 'json-output' ? 'docs/json-output.md' : `site/src/content/docs/${page.id}.md`;
+/** The sidebar leaves a gap after these. */
+const ends = ['getting-started', 'adopt-and-export', 'coding-agents'];
+---
+
+<Base title={`${page.title} · Portico`} description={page.description}>
+  <div class="docs">
+    <nav class="field pages" id="pages" popover aria-label="Documentation">
+      <ul class="list">
+        {all.map(({ id, title, href }) => (
+          <li class:list={{ end: ends.includes(id) }}>
+            <a href={href} aria-current={id === page.id ? 'page' : undefined}>{title}</a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+    <div class="tools">
+      <button class="menu" type="button" popovertarget="pages">All pages</button>
+      <button class="menu here" type="button" popovertarget="contents">On this page</button>
+      <Search />
+    </div>
+    <main id="main" data-pagefind-body>
+      <h1>{page.title}</h1>
+      <p class="lead">{page.description}</p>
+      <div class="prose">
+        <Content />
+        {reference && <Reference />}
+      </div>
+      <p class="source" data-pagefind-ignore>
+        <a href={`${REPOSITORY}/edit/main/${source}`}>Edit this page on GitHub</a>
+      </p>
+    </main>
+    <nav class="contents" id="contents" popover aria-labelledby="contents-title">
+      <h2 id="contents-title">On this page</h2>
+      <ul class="list">
+        {contents.map(({ slug, text, depth }) => (
+          <li class:list={{ deeper: depth === 3 }}><a href={`#${slug}`}>{text}</a></li>
+        ))}
+      </ul>
+    </nav>
+    <nav class="doors" aria-label="Previous and next page">
+      {previous && <a href={previous.href} rel="prev"><span>Back to</span> {previous.title}</a>}
+      {next && <a class="next" href={next.href} rel="next"><span>Next</span> {next.title}</a>}
+    </nav>
+  </div>
+</Base>
+
+<style>
+  .docs {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pages {
+    /* On a phone the list is a panel over the page; no script opens it. */
+    inset: 0 auto 0 0;
+    width: min(20rem, 85vw);
+    height: 100dvh;
+    margin: 0;
+    padding: 1.5rem 0;
+    border: 0;
+    overflow-y: auto;
+    background: var(--wall);
+  }
+  .pages::backdrop {
+    background: rgb(7 17 16 / 0.6);
+  }
+  .pages a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.375rem 1rem 0.375rem var(--margin);
+    font-weight: 550;
+    text-decoration: none;
+  }
+  .pages .end {
+    margin-bottom: 1.25rem;
+  }
+  /* The door you stand in. */
+  .pages a[aria-current] {
+    background: var(--lamp);
+    color: var(--lamp-ink);
+    font-weight: 700;
+  }
+  .pages a:focus-visible {
+    outline-offset: -3px;
+  }
+  .pages a[aria-current]:focus-visible {
+    outline-color: var(--lamp-ink);
+  }
+  @media (hover: hover) {
+    .pages a:not([aria-current]):hover {
+      background: var(--door);
+    }
+  }
+
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem var(--margin) 0;
+  }
+  .menu {
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    background: var(--wall);
+    color: var(--field-ink);
+    font-weight: 600;
+  }
+
+  main {
+    min-width: 0;
+    padding: 1.75rem var(--margin) 3rem;
+  }
+  h1 {
+    font-size: clamp(2.375rem, 1.4rem + 3.9vw, 5rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
+  }
+  .lead {
+    max-width: 40rem;
+    margin-top: 1.125rem;
+    font-size: clamp(1.1875rem, 1.1rem + 0.4vw, 1.375rem);
+    line-height: 1.45;
+  }
+  .source {
+    margin-top: 3rem;
+  }
+
+  .contents {
+    inset: 0 0 0 auto;
+    width: min(20rem, 85vw);
+    height: 100dvh;
+    margin: 0;
+    padding: 1.5rem;
+    border: 0;
+    overflow-y: auto;
+    background: var(--ground);
+    color: var(--ink);
+  }
+  .contents::backdrop {
+    background: rgb(7 17 16 / 0.6);
+  }
+  .contents h2 {
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+  .contents ul {
+    margin-top: 0.75rem;
+  }
+  .contents a {
+    display: block;
+    padding: 0.375rem 0;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--soft);
+    text-decoration-color: transparent;
+  }
+  .contents .deeper a {
+    padding-left: 1rem;
+  }
+  .contents a[aria-current] {
+    color: var(--ink);
+    text-decoration-color: var(--lamp);
+  }
+  @media (hover: hover) {
+    .contents a:hover {
+      color: var(--ink);
+      text-decoration-color: currentcolor;
+    }
+  }
+
+  /* Two doors out of every page: the leaf slides away from the one you reach for. */
+  .doors {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0 var(--margin) 4rem;
+  }
+  .doors a {
+    position: relative;
+    z-index: 0;
+    display: grid;
+    align-content: end;
+    min-height: 9rem;
+    padding: 1.25rem;
+    overflow: clip;
+    background: var(--lamp);
+    color: var(--field-ink);
+    font: 700 clamp(1.625rem, 2.4vw, 2.5rem) / 1.05 var(--flare);
+    letter-spacing: -0.02em;
+    text-decoration: none;
+    transition: color 240ms;
+  }
+  .doors a::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: light-dark(#0c2d29, #17332e);
+    transform-origin: 0 50%;
+    transition: transform 520ms var(--ease-in-out);
+  }
+  .doors .next::before {
+    transform-origin: 100% 50%;
+  }
+  .doors span {
+    font: 550 1rem / 1.5 var(--text);
+    letter-spacing: 0;
+  }
+  .doors a:is(:focus-visible, :active) {
+    color: var(--lamp-ink);
+  }
+  .doors a:is(:focus-visible, :active)::before {
+    transform: scaleX(0.03);
+  }
+  @media (hover: hover) {
+    .doors a:hover {
+      color: var(--lamp-ink);
+    }
+    .doors a:hover::before {
+      transform: scaleX(0.03);
+    }
+  }
+  @media (min-width: 40rem) {
+    .doors {
+      grid-template-columns: 1fr 1fr;
+    }
+    .doors .next {
+      grid-column: 2;
+      text-align: right;
+    }
+  }
+
+  @media (min-width: 60rem) {
+    .docs {
+      grid-template-columns: calc(var(--margin) + 15.5rem) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+    }
+    .pages {
+      display: block;
+      position: relative;
+      inset: auto;
+      grid-row: 1 / 5;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      padding: 0;
+    }
+    .pages ul {
+      position: sticky;
+      top: 0;
+      max-height: 100dvh;
+      overflow-y: auto;
+      padding-block: 1.25rem;
+    }
+    .menu:not(.here) {
+      display: none;
+    }
+    .tools,
+    main,
+    .doors {
+      grid-column: 2;
+      padding-inline: clamp(1.5rem, 4vw, 5rem) var(--margin);
+    }
+    .tools {
+      padding-top: 1.25rem;
+    }
+    main {
+      padding-top: 2.25rem;
+    }
+  }
+  @media (min-width: 80rem) {
+    .here {
+      display: none;
+    }
+    .docs {
+      grid-template-columns: calc(var(--margin) + 15.5rem) minmax(0, 60rem) minmax(calc(var(--margin) + 16rem), 1fr);
+    }
+    .tools,
+    .doors {
+      grid-column: 2 / 4;
+    }
+    .contents {
+      display: block;
+      position: sticky;
+      inset: 0 auto auto;
+      width: auto;
+      height: auto;
+      background: none;
+      align-self: start;
+      grid-column: 3;
+      grid-row: 2;
+      max-height: 100dvh;
+      overflow-y: auto;
+      padding: 2.75rem var(--margin) 2rem 0;
+    }
+  }
+</style>
+
+<style is:global>
+  .prose {
+    margin-top: 2.5rem;
+  }
+  .prose > * {
+    max-width: 46rem;
+  }
+  .prose > * + * {
+    margin-top: 1.125rem;
+  }
+  .prose h2 {
+    margin-top: 3.5rem;
+    font-size: clamp(1.75rem, 1.3rem + 1.4vw, 2.5rem);
+    line-height: 1.08;
+  }
+  .prose h3 {
+    margin-top: 2.25rem;
+    font-size: clamp(1.3125rem, 1.15rem + 0.5vw, 1.5625rem);
+    line-height: 1.15;
+  }
+  .prose :is(h2, h3) + * {
+    margin-top: 0.875rem;
+  }
+  .prose :is(ul, ol) {
+    padding-left: 1.375rem;
+  }
+  .prose li + li {
+    margin-top: 0.4rem;
+  }
+  .prose li::marker {
+    color: var(--soft);
+  }
+  .prose :is(p, li, td) code {
+    overflow-wrap: anywhere;
+  }
+  .prose strong {
+    font-weight: 700;
+  }
+  .anchor {
+    margin-left: 0.35em;
+    color: var(--soft);
+    font-weight: 400;
+    text-decoration: none;
+    opacity: 0;
+    transition: opacity 180ms;
+  }
+  :is(h2, h3):hover > .anchor,
+  .anchor:focus-visible {
+    opacity: 1;
+  }
+  @media (hover: none) {
+    .anchor {
+      opacity: 0.6;
+    }
+  }
+  .prose .command {
+    margin-block: 1.25rem;
+  }
+  .prose .command pre {
+    background: none !important;
+  }
+  .prose .command .copy {
+    height: 3.25rem;
+  }
+  .prose .table {
+    overflow-x: auto;
+  }
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    line-height: 1.45;
+  }
+  .prose :is(th, td) {
+    padding: 0.625rem 1rem;
+    text-align: left;
+    vertical-align: top;
+  }
+  .prose th {
+    font-weight: 700;
+  }
+  .prose td:first-child {
+    min-width: 9rem;
+  }
+  .prose tbody tr:nth-child(odd) {
+    background: var(--slab);
+  }
+  :root {
+    --astro-code-foreground: var(--term-ink);
+    --astro-code-background: transparent;
+    --astro-code-token-constant: #f3cd6d;
+    --astro-code-token-string: #a9dcb9;
+    --astro-code-token-comment: #93a8a0;
+    --astro-code-token-keyword: #f3cd6d;
+    --astro-code-token-parameter: var(--term-ink);
+    --astro-code-token-function: var(--term-ink);
+    --astro-code-token-string-expression: #a9dcb9;
+    --astro-code-token-punctuation: #b4c8be;
+    --astro-code-token-link: var(--term-ink);
+    --astro-code-token-inserted: var(--good);
+    --astro-code-token-deleted: var(--bad);
+  }
+</style>
+
+<script>
+  // Marks the section on screen in the list of contents.
+  const links = new Map(
+    [...document.querySelectorAll<HTMLAnchorElement>('.contents a')].map((link) => [
+      decodeURIComponent(link.hash.slice(1)),
+      link,
+    ]),
+  );
+  const contents = document.querySelector<HTMLElement>('.contents')!;
+  contents.addEventListener('click', (event) => {
+    if ((event.target as Element).closest('a') && contents.matches(':popover-open')) {
+      contents.hidePopover();
+    }
+  });
+  const visible = new Set<string>();
+  const watch = new IntersectionObserver(
+    (entries) => {
+      for (const { isIntersecting, target } of entries) {
+        if (isIntersecting) visible.add(target.id);
+        else visible.delete(target.id);
+      }
+      const first = [...links.keys()].find((id) => visible.has(id));
+      if (!first) return;
+      for (const [id, link] of links) {
+        if (id === first) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
+    },
+    { rootMargin: '0px 0px -60%' },
+  );
+  for (const id of links.keys()) {
+    const heading = document.getElementById(id);
+    if (heading) watch.observe(heading);
+  }
+</script>

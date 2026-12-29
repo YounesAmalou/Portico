@@ -1,0 +1,113 @@
+---
+// A forward: the port here and the port there, joined by the command that joins them.
+---
+
+<section class="beam" aria-labelledby="beam" data-reveal>
+  <h2 class="wrap" id="beam">A database port, on your own machine</h2>
+  <div class="span">
+    <p class="end"><b>5432</b> 127.0.0.1</p>
+    <p class="light"><code>portico forward --on prod-db --port 5432</code></p>
+    <p class="end"><b>5432</b> prod-db</p>
+  </div>
+  <div class="facts wrap">
+    <p>
+      Leave the port out and Portico suggests the ones <code>prod-db</code> listens on. Leave the
+      local side out and it takes the same number, or the next free one. It listens on
+      <code>127.0.0.1</code> only.
+    </p>
+    <p>
+      The forward is an <code>ssh</code> process of its own, so it keeps running when you close
+      Portico. <code>portico tunnel stop</code> ends it. <code>portico tunnel save</code> gives it a
+      name to start it by next time.
+    </p>
+    <p>
+      It reaches into containers as well. A saved tunnel to <code>shop/api</code> looks the address up
+      at every start: after a redeploy, start it again and it finds the new container.
+    </p>
+  </div>
+</section>
+
+<style>
+  .beam {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3.5rem);
+    padding-block: var(--section);
+  }
+  .span {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .end {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem var(--margin);
+    background: var(--slab);
+    font-weight: 600;
+    font-size: 1.125rem;
+  }
+  .end b {
+    font: 750 clamp(3.25rem, 8.6vw, 12rem) / 0.9 var(--flare);
+    letter-spacing: -0.035em;
+    font-variant-numeric: tabular-nums;
+  }
+  .light {
+    position: relative;
+    z-index: 0;
+    display: grid;
+    place-items: center;
+    padding: 1.5rem var(--margin);
+    color: var(--lamp-ink);
+    font-size: clamp(1rem, 1.25vw, 1.5rem);
+    text-align: center;
+  }
+  .light::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--lamp);
+    transform-origin: 50% 0;
+    transition: transform 900ms var(--ease-expo);
+  }
+  .light code {
+    transition: opacity 240ms 420ms;
+  }
+  :global([data-js]) .beam:not([data-in]) .light::before {
+    transform: scaleY(0);
+  }
+  :global([data-js]) .beam:not([data-in]) .light code {
+    opacity: 0;
+  }
+  .facts {
+    display: grid;
+    gap: 1.25rem var(--gutter);
+  }
+  .facts p {
+    max-width: 32rem;
+  }
+  @media (min-width: 60rem) {
+    .span {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .end {
+      display: grid;
+      gap: 0.5rem;
+      padding-block: clamp(1.25rem, 2vw, 2.25rem);
+    }
+    .end:last-child {
+      text-align: right;
+    }
+    .light::before {
+      transform-origin: 0 50%;
+    }
+    :global([data-js]) .beam:not([data-in]) .light::before {
+      transform: scaleX(0);
+    }
+    .facts {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

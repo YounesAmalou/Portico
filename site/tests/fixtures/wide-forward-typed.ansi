@@ -1,0 +1,26 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /─────────────────────────────────┐┌Details─────────────────────────────────────────────────────────────────────┐
+│  bastion  external                     ││Ownership: managed                                                          │
+│  build  external                       ││Source: /home/deploy/.ssh/portico/config                                    │
+│[7m✓ prod-db  managed                      [0m││                                                                            │
+│  pve  managed                          ││HostName     prod-db.example.com                                            │
+│  staging  managed                      ││User         deploy                                                         │
+│  web-01  managed                       ││Port         22                                                             │
+│                                        ││ProxyJump    bastion                                                        │
+│                                        ││                                                                            │
+│                           ┌Forward a port of prod-db─────────────────────────────────────┐h-agent.sock               │
+│                           │> Remote port: 5432[7m [0m                                          │y@workstation              │
+│                           │  Local port: 5432                                            │                           │
+│                           │                                                              │                           │
+│                           │                                                              │example.com:22 via bastion │
+│                           │[2mTab field  Ctrl+Space suggest  Enter forward  Esc cancel[0m      │                           │
+│                           └──────────────────────────────────────────────────────────────┘                           │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+└────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────┘
+↑↓ move  / filter  a add  m export  e edit  x remove  r refresh  t test  Enter connect  n new terminal  f forward  c
+containers  Tab/1-5 tabs  , settings  q quit

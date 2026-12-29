@@ -1,0 +1,28 @@
+ 1 │ 2 │ [1;7m3 Docker[0m │ 4 │ 5
+Target: web-01[2m   h change  L this machine[0m
+┌Docker /api───────────┐┌Container─────────────┐
+│[1mshop[0m                  ││name: shop-api-1      │
+│> [1;4mapi[0m#1  [2mUp 3 days (he[0m││id:                   │
+│  [1;4mapi[0m#2  [2mUp 3 days (he[0m││9a8b7c6d5e4f6b29dce121│
+│[1mOther[0m                 ││a58150d08fe60e8ebf06e4│
+│  uptime  [2mUp 12 days ([0m││535b02eec29c154fa043  │
+│user: [2mimage default[0m   ││image: shop/api:2.14  │
+│                      ││status: Up 3 days     │
+│                      ││(healthy)             │
+│                      ││ports: 8080/tcp       │
+│                      ││project: shop         │
+│                      ││service: api          │
+│                      ││working dir: /srv/shop│
+│                      ││networks: shop_default│
+│                      ││user: image default   │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+└──────────────────────┘└──────────────────────┘
+↑↓ choose  / filter  Esc clear filter  Enter
+shell  n new terminal  u user  f forward  h
+target  L this machine  r refresh  Tab/1-5 tabs
+, settings  q quit
