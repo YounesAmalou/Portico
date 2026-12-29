@@ -7,6 +7,12 @@ may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-29
+
+### Added
+
+- Redraw the logo and use it for the app, tray and website ([#116](https://github.com/YounesAmalou/Portico/pull/116))
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
