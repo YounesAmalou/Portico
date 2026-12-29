@@ -8,6 +8,8 @@ name: Release PR
 on:
   push:
     branches: [main]
+    # The website is not part of the crate: nothing to release.
+    paths-ignore: [site/**]
 
 permissions:
   contents: read

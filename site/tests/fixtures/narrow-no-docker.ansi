@@ -1,0 +1,32 @@
+ 1 Hosts │ 2 Tunnels │ [1;7m3 Docker[0m │ 4 Podman │ 5 Proxmox
+Target: prod-db[2m   h change  L this machine[0m
+┌Docker /──────────────────┐┌Container─────────────────┐
+│Docker is not installed on││                          │
+│prod-db, or it is not on  ││                          │
+│the PATH of a             ││                          │
+│non-interactive shell     ││                          │
+│there.                    ││                          │
+│Install Docker from the   ││                          │
+│distribution's packages,  ││                          │
+│then list again.          ││                          │
+│user: [2mimage default[0m       ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+└──────────────────────────┘└──────────────────────────┘
+↑↓ choose  / filter  Enter shell  n new terminal  h
+target  L this machine  r refresh  Tab/1-5 tabs  ,
+settings  q quit

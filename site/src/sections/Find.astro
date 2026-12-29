@@ -1,0 +1,178 @@
+---
+import { hosts } from '../tui/data.ts';
+import { match } from '../tui/fuzzy.ts';
+
+const query = 'prdb';
+---
+
+<section class="find wrap" aria-labelledby="find">
+  <div class="text" data-rise>
+    <h2 id="find">Type four letters, land on the host</h2>
+    <p>
+      The letters only have to appear in order. Case and accents don’t count, and a space starts
+      another word that has to match too. The same matching picks hosts, containers and tunnels, in
+      the interface and after <code>portico connect</code>.
+    </p>
+    <p class="ask js">
+      <label for="query"><code>portico connect</code></label>
+      <span><input id="query" value={query} autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" /></span>
+    </p>
+    <p class="result" role="status">Enter runs <code>ssh prod-db</code></p>
+  </div>
+  <ul class="wall">
+    {
+      hosts.map(({ alias }) => {
+        const found = match(query, [alias])?.[0];
+        return (
+          <li data-off={found ? undefined : ''}>
+            {[...alias].map((c, i) => (
+              <span data-lit={found?.includes(i) ? '' : undefined}>{c}</span>
+            ))}
+          </li>
+        );
+      })
+    }
+  </ul>
+</section>
+
+<style>
+  .find {
+    display: grid;
+    gap: clamp(2rem, 5vw, 4rem) var(--gutter);
+    padding-block: var(--section);
+  }
+  .text {
+    display: grid;
+    gap: 1.25rem var(--gutter);
+    align-items: start;
+  }
+  h2 {
+    max-width: 12em;
+  }
+  .text > p {
+    max-width: 36rem;
+  }
+  .ask {
+    display: grid;
+    gap: 0.375rem;
+    font-weight: 600;
+  }
+  .ask span {
+    display: flex;
+    align-items: center;
+    background: var(--block);
+    color: var(--term-ink);
+    --focus: var(--lamp);
+  }
+  input {
+    font: 400 1.5rem / 1 var(--mono);
+    width: 100%;
+    min-height: 3.5rem;
+    padding: 0 1rem;
+    background: none;
+    border: 0;
+    caret-color: var(--lamp);
+  }
+  .ask span:focus-within {
+    outline: 3px solid light-dark(#10231f, #f6b73c);
+    outline-offset: 3px;
+  }
+  input:focus {
+    outline: none;
+  }
+  .wall {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.32em;
+    font: 750 clamp(3rem, 12.3vw, 18rem) / 1.08 var(--flare);
+    letter-spacing: -0.035em;
+  }
+  li {
+    white-space: nowrap;
+    transition: color 240ms var(--ease-out);
+  }
+  li[data-off] {
+    color: light-dark(#7a8980, #5a786f);
+  }
+  li span {
+    position: relative;
+    display: inline-block;
+    z-index: 0;
+    transition: color 180ms;
+  }
+  /* The light behind a letter that matched, deep enough for the tail of a p. */
+  li span::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0.1em -0.01em -0.15em;
+    background: var(--lamp);
+    transform: scaleY(0);
+    transform-origin: 50% 100%;
+    transition: transform 240ms var(--ease-out);
+  }
+  li span[data-lit] {
+    color: var(--lamp-ink);
+  }
+  li span[data-lit]::before {
+    transform: none;
+  }
+  @media (min-width: 60rem) {
+    .text {
+      grid-template-columns: 7fr 5fr;
+    }
+    .text h2 {
+      grid-row: 1 / 4;
+    }
+  }
+</style>
+
+<script>
+  import { match } from '../tui/fuzzy.ts';
+
+  const input = document.querySelector<HTMLInputElement>('#query')!;
+  const names = [...document.querySelectorAll<HTMLElement>('.wall li')];
+  const result = document.querySelector<HTMLElement>('.find .result')!;
+
+  function filter() {
+    let first = '';
+    for (const name of names) {
+      const alias = name.textContent!.trim();
+      const found = match(input.value, [alias])?.[0];
+      if (found && !first) first = alias;
+      name.toggleAttribute('data-off', !found);
+      [...name.children].forEach((letter, i) =>
+        letter.toggleAttribute('data-lit', Boolean(input.value && found?.includes(i))),
+      );
+    }
+    result.innerHTML = first ? 'Enter runs <code></code>' : 'No host matches';
+    if (first) result.querySelector('code')!.textContent = `ssh ${first}`;
+  }
+  input.addEventListener('input', filter);
+
+  // The name is typed when the wall is scrolled to, unless the visitor gets there first.
+  const wall = document.querySelector('.wall')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!still && wall.getBoundingClientRect().top > innerHeight) {
+    const word = input.value;
+    input.value = '';
+    // Emptied out of sight, so without the letters fading.
+    wall.setAttribute('data-wait', '');
+    filter();
+    const watch = new IntersectionObserver(
+      async ([entry]) => {
+        if (!entry!.isIntersecting) return;
+        watch.disconnect();
+        wall.removeAttribute('data-wait');
+        for (let n = 1; n <= word.length; n++) {
+          await new Promise((done) => setTimeout(done, 170));
+          if (document.activeElement === input) return;
+          input.value = word.slice(0, n);
+          filter();
+        }
+      },
+      { rootMargin: '0px 0px -30%' },
+    );
+    watch.observe(wall);
+  }
+</script>

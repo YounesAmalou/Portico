@@ -1,0 +1,28 @@
+ 1 │ 2 │ [1;7m3 Docker[0m │ 4 │ 5
+Target: this machine[2m   h change  L this machine[0m
+┌Docker /──────────────┐┌Container─────────────┐
+│[1mnotes[0m                 ││name: notes-app-1     │
+│> app  [2mUp 2 hours[0m     ││id:                   │
+│  redis  [2mUp 2 hours[0m   ││5a4b3c2d1e0fc9bdd617b8│
+│user: [2mimage default[0m   ││431ebe62a515b04073a4e6│
+│                      ││e4f71f19458fed7a4448  │
+│                      ││image: node:22        │
+│                      ││status: Up 2 hours    │
+│                      ││ports:                │
+│                      ││127.0.0.1:4321->4321/t│
+│                      ││cp                    │
+│                      ││project: notes        │
+│                      ││service: app          │
+│                      ││working dir:          │
+│                      ││/home/deploy/notes    │
+│                      ││networks:             │
+│                      ││notes_default         │
+│                      ││user: image default   │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+└──────────────────────┘└──────────────────────┘
+↑↓ choose  / filter  Enter shell  n new terminal
+u user  f forward  h target  L this machine  r
+refresh  Tab/1-5 tabs  , settings  q quit

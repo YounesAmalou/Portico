@@ -1,0 +1,32 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /───────────┐┌Details───────────────────────────┐
+│  bastion  externa││Ownership: external               │
+│[7m✗ build  external [0m││Source: /home/deploy/.ssh/config  │
+│  prod-db  managed││                                  │
+│  pve  managed    ││HostName     build.example.com    │
+│  staging  managed││User         ci                   │
+│  web-01  managed ││Port         22                   │
+│                  ││ProxyJump    —                    │
+│                  ││                                  │
+│                  ││Agent        SSH agent · 1 key    │
+│                  ││/run/user/1000/ssh-agent.sock     │
+│                  ││Identity     ~/.ssh/id_ed25519  ✓ │
+│                  ││in agent  deploy@workstation      │
+│                  ││             other OpenSSH        │
+│                  ││defaults: none present            │
+│                  ││Also offered none                 │
+│                  ││                                  │
+│                  ││Connection test: failed — the     │
+│                  ││server refused the login at 06:24 │
+│                  ││  user:    ci@build.example.com:22│
+│                  ││  offered: ~/.ssh/id_ed25519      │
+│                  ││(agent)                           │
+│                  ││  next:    check User and         │
+│                  ││IdentityFile for build, and that  │
+│                  ││the public key is in the          │
+│                  ││           server's               │
+└──────────────────┘└──────────────────────────────────┘
+build: failed — the server refused the login
+↑↓ move  / filter  a add  m adopt  r refresh  o ssh
+output  t test  Enter connect  n new terminal  f forward
+c containers  Tab/1-5 tabs  , settings  q quit

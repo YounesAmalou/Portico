@@ -1,0 +1,26 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /─────────────────────────────────┐┌Details─────────────────────────────────────────────────────────────────────┐
+│  bastion  external                     ││Ownership: managed                                                          │
+│✗ build  external                       ││Source: /home/deploy/.ssh/portico/config                                    │
+│  prod-db  managed                      ││                                                                            │
+│✓ pve  managed                          ││HostName     staging.example.com                                            │
+│[7m✓ staging  managed                      [0m││User         deploy                                                         │
+│  web-01  managed                       ││Port         2222                                                           │
+│                                        ││ProxyJump    —                                                              │
+│                                        ││                                                                            │
+│                                        ││Agent        SSH agent · 1 key  /run/user/1000/ssh-agent.sock               │
+│                                        ││Identity     ~/.ssh/id_ed25519  ✓ in agent  deploy@workstation              │
+│                                        ││             other OpenSSH defaults: none present                           │
+│                                        ││Also offered none                                                           │
+│                                        ││                                                                            │
+│                                        ││Connection test: authenticated as deploy@203.0.113.13:2222 (publickey) at   │
+│                                        ││06:24                                                                       │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+└────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────┘
+staging: authenticated as deploy@203.0.113.13:2222 (publickey)
+↑↓ move  / filter  a add  m export  e edit  x remove  r refresh  t test  Enter connect  n new terminal  f forward  c
+containers  Tab/1-5 tabs  , settings  q quit

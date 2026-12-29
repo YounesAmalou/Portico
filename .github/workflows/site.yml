@@ -1,0 +1,44 @@
+# Builds and checks the website in site/, only when something it is made from changes. The host
+# builds site/Dockerfile itself.
+name: Site
+
+on:
+  push:
+    branches: [main]
+    # Cargo.toml has the version in the install commands; docs/json-output.md is one of the pages.
+    paths: &paths [site/**, docs/json-output.md, Cargo.toml, .github/workflows/site.yml]
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: site/package.json
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - run: bun run check
+      # The site has to work at the root of a domain too.
+      - run: bun run build && bun run check
+        env:
+          COOLIFY_FQDN: portico.example
+      # The image the site is served from.
+      - run: |
+          docker build -f site/Dockerfile --build-arg COOLIFY_FQDN=portico.example -t site .
+          docker run -d -p 3000:3000 site
+          curl --retry 9 --retry-all-errors --retry-delay 1 -fsSL localhost:3000/docs/hosts | grep -q 'href="https://portico.example/docs/hosts/"'
+        working-directory: .

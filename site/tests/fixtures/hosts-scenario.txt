@@ -1,0 +1,6 @@
+build-tested Down t
+build-declined n
+build-trusted t y
+pve-tested Down Down t
+staging-tested Down t
+web-tested Down t

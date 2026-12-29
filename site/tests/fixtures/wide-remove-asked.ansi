@@ -1,0 +1,26 @@
+ 1 Hosts │ [1;7m2 Tunnels[0m │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Tunnels /─────────────────────────────────────────────────┐┌Stop forward──────────────────────────────────────────────┐
+│db                       prod-db  127.0.0.1:5432  [38;5;3mport-in-[39m││Stop and remove _prod-db-5432? (y/n)                      │
+│grafana                  web-01   127.0.0.1:3000  [2mstopped[0m ││                                                          │
+│socks                    bastion  socks 1080      [38;5;2mrunning[39m ││                                                          │
+│[7m_prod-db-5432 [2mtemporary[0;7m  prod-db  127.0.0.1:5432  [38;5;2mrunning[39m [0m││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+└[2m running tunnels keep running after q [0m────────────────────┘└──────────────────────────────────────────────────────────┘
+y stop and remove  n cancel

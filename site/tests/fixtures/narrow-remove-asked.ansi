@@ -1,0 +1,32 @@
+ 1 Hosts │ [1;7m2 Tunnels[0m │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Tunnels /─────────────────┐┌Stop forward──────────────┐
+│db                       p││Stop and remove           │
+│grafana                  w││_prod-db-5432? (y/n)      │
+│socks                    b││                          │
+│[7m_prod-db-5432 [2mtemporary[0;7m  p[0m││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+└[2m running tunnels keep runn[0m┘└──────────────────────────┘
+y stop and remove  n cancel

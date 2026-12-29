@@ -1,0 +1,32 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /───────────┐┌Details───────────────────────────┐
+│  bastion  externa││Ownership: managed                │
+│  build  external ││Source:                           │
+│[7m✓ prod-db  managed[0m││/home/deploy/.ssh/portico/config  │
+│  pve  managed    ││                                  │
+│  staging  managed││HostName     prod-db.example.com  │
+│  web-01  managed ││User         deploy               │
+│                  ││Port         22                   │
+│                  ││ProxyJump    bastion              │
+│                  ││                                  │
+┌Forward a port of prod-db─────────────────────────────┐
+│> Remote port: [7m [0m                                      │
+│               ┌──────────────────────┐               │
+│               │  5432  loopback only │               │
+│               │[7m> 9100                [0m│               │
+│               └──────────────────────┘               │
+│  Local port:                                         │
+│                                                      │
+│                                                      │
+│[2m↑↓ choose  Enter pick  Esc close[0m                      │
+└──────────────────────────────────────────────────────┘
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+└──────────────────┘└──────────────────────────────────┘
+↑↓ move  / filter  a add  m export  e edit  x remove  r
+refresh  t test  Enter connect  n new terminal  f
+forward  c containers  Tab/1-5 tabs  , settings  q quit

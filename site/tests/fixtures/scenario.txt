@@ -1,0 +1,27 @@
+hosts
+filter / d b
+filter-applied Enter
+tested t
+filter-cleared Escape
+forward f
+forward-typed Escape 5 4 3 2
+forwarded Enter
+remove-asked x
+forward-removed y
+tunnel-started s
+grafana-started Down s
+forward-next 1 f Down
+forward-picked Up Enter
+forwarded-next Enter
+tunnel-stopped Up Up s
+socks-selected Down
+containers 1 Down Down Down c
+container-web Down Down Down
+container-filter / a p i Enter
+podman 4
+proxmox 5
+container-forward 3 f
+container-forwarded Enter Enter
+local-containers 3 Escape L
+pve 1 Up Up 5 1 c
+no-docker 1 Up c 3

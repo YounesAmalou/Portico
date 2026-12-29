@@ -1,0 +1,28 @@
+ 1 │ [1;7m2 Tunnels[0m │ 3 │ 4 │ 5
+┌Tunnels /─────────────┐┌Details───────────────┐
+│db                    ││Name:    _prod-db-5432│
+│grafana               ││(temporary)           │
+│socks                 ││Reaches: prod-db      │
+│[7m_prod-db-5432 [2mtemporar[0m││Host:    prod-db      │
+│                      ││Forward: local -L     │
+│                      ││127.0.0.1:5433:localho│
+│                      ││st:5432               │
+│                      ││Status:  [38;5;2mrunning[39m — pid│
+│                      ││310, since 06:28      │
+│                      ││Command: ssh -f -N -o │
+│                      ││ExitOnForwardFailure=y│
+│                      ││es -o BatchMode=yes -o│
+│                      ││ControlMaster=no -o   │
+│                      ││ControlPath=none -o   │
+│                      ││RemoteCommand=none -E │
+│                      ││/run/user/1000/portico│
+│                      ││/tunnels/_prod-db-5432│
+│                      ││.log -L               │
+│                      ││127.0.0.1:5433:localho│
+│                      ││st:5432 -- prod-db    │
+│                      ││                      │
+└[2m running tunnels keep [0m┘└──────────────────────┘
+Forwarding 127.0.0.1:5433 → prod-db:5432 (tempor
+↑↓ move  / filter  s stop  a add  w save  x
+remove  y copy  b open  r refresh  Tab/1-5 tabs
+, settings  q quit

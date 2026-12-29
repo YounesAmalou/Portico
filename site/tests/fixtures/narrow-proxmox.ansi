@@ -1,0 +1,32 @@
+ 1 Hosts │ 2 Tunnels │ 3 Docker │ 4 Podman │ [1;7m5 Proxmox[0m
+Target: web-01[2m   h change  L this machine[0m
+┌Proxmox /─────────────────┐┌Container─────────────────┐
+│pct is not available on   ││                          │
+│web-01: it is not a       ││                          │
+│Proxmox VE node.          ││                          │
+│user: [2mimage default[0m       ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+└──────────────────────────┘└──────────────────────────┘
+↑↓ choose  / filter  Enter shell  n new terminal  h
+target  L this machine  r refresh  Tab/1-5 tabs  ,
+settings  q quit

@@ -1,0 +1,28 @@
+ 1 │ [1;7m2 Tunnels[0m │ 3 │ 4 │ 5
+┌Tunnels /─────────────┐┌Details───────────────┐
+│db                    ││Name:    _api-8080    │
+│grafana               ││(temporary)           │
+│socks                 ││Reaches: api on web-01│
+│[7m_api-8080 [2mtemporary[0;7m   [0m││Host:    web-01       │
+│_prod-db-5432 [2mtemporar[0m││Forward: local        │
+│                      ││127.0.0.1:8080 →      │
+│                      ││shop/api#1:8080       │
+│                      ││(docker)              │
+│                      ││Status:  [38;5;2mrunning[39m — pid│
+│                      ││482, since 06:29      │
+│                      ││Command: ssh -f -N -o │
+│                      ││ExitOnForwardFailure=y│
+│                      ││es -o BatchMode=yes -o│
+│                      ││ControlMaster=no -o   │
+│                      ││ControlPath=none -o   │
+│                      ││RemoteCommand=none -o │
+│                      ││LogLevel=DEBUG1 -E    │
+│                      ││/run/user/1000/portico│
+│                      ││/tunnels/_api-8080.log│
+│                      ││-L                    │
+│                      ││127.0.0.1:8080:172.18.│
+└[2m running tunnels keep [0m┘└──────────────────────┘
+Forwarding 127.0.0.1:8080 → api:8080 (temporary
+↑↓ move  / filter  s stop  a add  w save  x
+remove  y copy  b open  r refresh  Tab/1-5 tabs
+, settings  q quit

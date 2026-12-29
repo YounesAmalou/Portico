@@ -1,0 +1,26 @@
+ 1 Hosts │ [1;7m2 Tunnels[0m │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Tunnels /─────────────────────────────────────────────────┐┌Details───────────────────────────────────────────────────┐
+│db                       prod-db        127.0.0.1:5432  [38;5;2mru[39m││Name:    _api-8080 (temporary)                            │
+│grafana                  web-01         127.0.0.1:3000  [2mst[0m││Reaches: api on web-01                                    │
+│socks                    bastion        socks 1080      [38;5;2mru[39m││Host:    web-01                                           │
+│[7m_api-8080 [2mtemporary[0;7m      api on web-01  127.0.0.1:8080  [38;5;2mru[0m││Forward: local 127.0.0.1:8080 → shop/api#1:8080 (docker)  │
+│_prod-db-5432 [2mtemporary[0m  prod-db        127.0.0.1:5433  [38;5;2mru[39m││Status:  [38;5;2mrunning[39m — pid 483, since 06:27                   │
+│                                                          ││Command: ssh -f -N -o ExitOnForwardFailure=yes -o         │
+│                                                          ││BatchMode=yes -o ControlMaster=no -o ControlPath=none -o  │
+│                                                          ││RemoteCommand=none -o LogLevel=DEBUG1 -E                  │
+│                                                          ││/run/user/1000/portico/tunnels/_api-8080.log -L           │
+│                                                          ││127.0.0.1:8080:172.18.0.4:8080 -- web-01                  │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+└[2m running tunnels keep running after q [0m────────────────────┘└──────────────────────────────────────────────────────────┘
+Forwarding 127.0.0.1:8080 → api:8080 (temporary forward _api-8080)
+↑↓ move  / filter  s stop  a add  w save  x remove  y copy  b open  r refresh  Tab/1-5 tabs  , settings  q quit

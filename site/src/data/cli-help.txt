@@ -1,0 +1,400 @@
+$ portico --help
+Usage: portico [COMMAND]
+
+Commands:
+  init        
+  hosts       
+  show        
+  add         
+  edit        
+  remove      
+  connect     
+  adopt       Move external hosts into Portico's managed configuration
+  export      Move managed hosts back into the entry configuration
+  test        
+  identities  List the agents and identity files Portico knows of, and whether each key is available
+  containers  
+  shell       
+  forward     Forward a port of a host or of a container through a temporary tunnel, or show where a container of this machine is reachable
+  tunnels     List saved tunnels and temporary forwards, and their status
+  tunnel      Save, start and stop tunnels
+  settings    Show Portico's settings, or change one
+  desktop     Install, show or remove the desktop integration: the panel, a launcher entry and a keybinding on Linux; the menu bar or tray app on macOS and Windows
+  help        Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+
+$ portico init --help
+Usage: portico init [OPTIONS]
+
+Options:
+  -y, --yes   
+  -h, --help  Print help
+
+$ portico hosts --help
+Usage: portico hosts [OPTIONS]
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico show --help
+Usage: portico show [OPTIONS] [ALIAS]
+
+Arguments:
+  [ALIAS]  
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico add --help
+Usage: portico add [OPTIONS] --hostname <HOSTNAME> <ALIAS>
+
+Arguments:
+  <ALIAS>  
+
+Options:
+  -H, --hostname <HOSTNAME>  
+  -u, --user <USER>          
+  -p, --port <PORT>          
+  -i, --identity <IDENTITY>  
+  -J, --jump <JUMP>          
+  -h, --help                 Print help
+
+$ portico edit --help
+Usage: portico edit [OPTIONS] [ALIAS]
+
+Arguments:
+  [ALIAS]  
+
+Options:
+  -a, --alias <NEW_ALIAS>    
+  -H, --hostname <HOSTNAME>  
+  -u, --user <USER>          
+  -p, --port <PORT>          
+  -i, --identity <IDENTITY>  
+  -J, --jump <JUMP>          
+  -U, --unset <UNSET>        
+  -h, --help                 Print help
+
+$ portico remove --help
+Usage: portico remove [OPTIONS] [ALIAS]
+
+Arguments:
+  [ALIAS]  
+
+Options:
+  -f, --force  
+  -h, --help   Print help
+
+$ portico connect --help
+Usage: portico connect [OPTIONS] [ALIAS]
+
+Arguments:
+  [ALIAS]  
+
+Options:
+  -n, --new-terminal  
+  -h, --help          Print help
+
+$ portico adopt --help
+Move external hosts into Portico's managed configuration
+
+Usage: portico adopt [OPTIONS] [ALIASES]...
+
+Arguments:
+  [ALIASES]...  
+
+Options:
+  -A, --all   
+  -y, --yes   
+  -h, --help  Print help
+
+$ portico export --help
+Move managed hosts back into the entry configuration
+
+Usage: portico export [OPTIONS] [ALIASES]...
+
+Arguments:
+  [ALIASES]...  
+
+Options:
+  -A, --all   
+  -y, --yes   
+  -h, --help  Print help
+
+$ portico test --help
+Usage: portico test [OPTIONS] [ALIAS]
+
+Arguments:
+  [ALIAS]  
+
+Options:
+      --accept-host-key <FINGERPRINT>  
+      --raw                            Show what ssh itself said, below the explanation
+  -h, --help                           Print help
+
+$ portico identities --help
+List the agents and identity files Portico knows of, and whether each key is available
+
+Usage: portico identities [OPTIONS]
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico containers --help
+Usage: portico containers [OPTIONS]
+
+Options:
+      --on [<ALIAS>]       List on this host; without an alias, choose one
+      --backend <BACKEND>  List with this backend only; without it, every installed one (with --json, the first installed of Docker, Podman and Proxmox). Repeat it to list with those only, in that order (with --json, the first installed of them) [possible values: docker, podman, proxmox]
+      --json               Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help               Print help
+
+$ portico shell --help
+Usage: portico shell [OPTIONS] [CONTAINER]
+
+Arguments:
+  [CONTAINER]  
+
+Options:
+      --on [<ALIAS>]       Open the shell on this host; without an alias, choose one
+      --backend <BACKEND>  List with this backend only, instead of every installed one; with --hold, the backend of the given ID (Docker by default) [possible values: docker, podman, proxmox]
+  -u, --user <USER>        Run the shell as this user (Docker and Podman: a Proxmox container's shell runs as root)
+  -n, --new-terminal       
+  -h, --help               Print help
+
+$ portico forward --help
+Forward a port of a host or of a container through a temporary tunnel, or show where a container of this machine is reachable
+
+Usage: portico forward [OPTIONS] [CONTAINER]
+
+Arguments:
+  [CONTAINER]  The container: its name, `project/service`, service or CT ID. Without it, a port of the host itself
+
+Options:
+      --on [<ALIAS>]       The host the port is on; without an alias, choose one. Without --on, CONTAINER is on this machine, and where its ports are reachable is printed instead
+      --backend <BACKEND>  Find the container with this backend only, instead of every installed one [possible values: docker, podman, proxmox]
+      --port <REMOTE>      The remote port; without it, choose one of the suggested ports
+      --local <LOCAL>      The local port; by default the remote port, or the next free one above it
+      --json               Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help               Print help
+
+$ portico tunnels --help
+List saved tunnels and temporary forwards, and their status
+
+Usage: portico tunnels [OPTIONS]
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico tunnel --help
+Save, start and stop tunnels
+
+Usage: portico tunnel <COMMAND>
+
+Commands:
+  show    Show one tunnel, its command line and its status
+  add     Save a tunnel: one forward through a host, or to a port of a container on it
+  edit    Change a saved tunnel
+  remove  Delete a saved tunnel
+  start   Start saved tunnels in the background
+  save    Keep a temporary forward as a saved tunnel; a running one restarts under its new name
+  stop    Stop running tunnels
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+
+$ portico tunnel show --help
+Show one tunnel, its command line and its status
+
+Usage: portico tunnel show [OPTIONS] [NAME]
+
+Arguments:
+  [NAME]  
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico tunnel add --help
+Save a tunnel: one forward through a host, or to a port of a container on it
+
+Usage: portico tunnel add [OPTIONS] --on [<ALIAS>] <NAME>
+
+Arguments:
+  <NAME>  
+
+Options:
+      --on [<ALIAS>]       The host the tunnel goes through; without an alias, choose one
+  -L <SPEC>                A local forward: [bind_address:]port:host:hostport
+  -R <SPEC>                A remote forward: [bind_address:]port:host:hostport
+  -D <SPEC>                A dynamic (SOCKS) forward: [bind_address:]port
+      --container <REF>    Forward to a container on the host: its name, `project/service` or CT ID. Its address is looked up at each start
+      --backend <BACKEND>  The backend that lists the container; by default the installed one that has it [possible values: docker, podman, proxmox]
+      --port <PORT>        The port inside the container
+      --local <PORT>       The local port; by default the container's port, or the next free one above it
+  -h, --help               Print help
+
+$ portico tunnel edit --help
+Change a saved tunnel
+
+Usage: portico tunnel edit [OPTIONS] [NAME]
+
+Arguments:
+  [NAME]  
+
+Options:
+      --name <NEW>         
+      --on [<ALIAS>]       
+  -L <SPEC>                A local forward: [bind_address:]port:host:hostport
+  -R <SPEC>                A remote forward: [bind_address:]port:host:hostport
+  -D <SPEC>                A dynamic (SOCKS) forward: [bind_address:]port
+      --container <REF>    Forward to this container on the host instead (name, `project/service` or CT ID)
+      --backend <BACKEND>  The backend that lists the tunnel's container [possible values: docker, podman, proxmox]
+      --port <PORT>        The port inside the tunnel's container (with --address, the port at that address)
+      --address <HOST>     Turn a container tunnel into one to this address, keeping its local side and port
+  -h, --help               Print help
+
+$ portico tunnel remove --help
+Delete a saved tunnel
+
+Usage: portico tunnel remove [OPTIONS] [NAME]
+
+Arguments:
+  [NAME]  
+
+Options:
+  -f, --force  
+  -h, --help   Print help
+
+$ portico tunnel start --help
+Start saved tunnels in the background
+
+Usage: portico tunnel start [OPTIONS] [NAMES]...
+
+Arguments:
+  [NAMES]...  
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico tunnel save --help
+Keep a temporary forward as a saved tunnel; a running one restarts under its new name
+
+Usage: portico tunnel save [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>  The temporary forward, as `portico tunnels` lists it (`_web-80`)
+
+Options:
+      --name <NEW>  The saved tunnel's name; by default the temporary name without its leading `_`
+      --json        Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help        Print help
+
+$ portico tunnel stop --help
+Stop running tunnels
+
+Usage: portico tunnel stop [OPTIONS] [NAMES]...
+
+Arguments:
+  [NAMES]...  
+
+Options:
+  -A, --all   
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico settings --help
+Show Portico's settings, or change one
+
+Usage: portico settings [OPTIONS]
+       portico settings <COMMAND>
+
+Commands:
+  set     Change one setting
+  forget  Forget the user remembered for a container, so its shells use the image's user again
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+      --json  Print one JSON document instead of text (see docs/json-output.md)
+  -h, --help  Print help
+
+$ portico settings set --help
+Change one setting
+
+Usage: portico settings set <KEY> <VALUE>
+
+Arguments:
+  <KEY>    The setting's name: one of the names `portico settings` lists
+  <VALUE>  `on` or `off` (also true, false, yes and no)
+
+Options:
+  -h, --help  Print help
+
+$ portico settings forget --help
+Forget the user remembered for a container, so its shells use the image's user again
+
+Usage: portico settings forget [OPTIONS] <CONTAINER>
+
+Arguments:
+  <CONTAINER>  The container as `portico settings` lists it: `project/service`, or its name outside Compose
+
+Options:
+      --on <ALIAS>         The host the container runs on; this machine when left out
+      --backend <BACKEND>  The container's backend [default: docker]
+  -h, --help               Print help
+
+$ portico desktop --help
+Install, show or remove the desktop integration: the panel, a launcher entry and a keybinding on Linux; the menu bar or tray app on macOS and Windows
+
+Usage: portico desktop <COMMAND>
+
+Commands:
+  install    Install the desktop integration, each piece after a preview and a confirmation: on Linux the panel, a launcher entry and a keybinding; on macOS and Windows the menu bar or tray app and starting it at login
+  uninstall  Remove what `portico desktop install` created, after a preview
+  status     Show what is installed
+  help       Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help
+
+$ portico desktop install --help
+Install the desktop integration, each piece after a preview and a confirmation: on Linux the panel, a launcher entry and a keybinding; on macOS and Windows the menu bar or tray app and starting it at login
+
+Usage: portico desktop install [OPTIONS]
+
+Options:
+      --omarchy       Install the panel as an Omarchy plugin
+      --quickshell    Install the panel as a plain Quickshell configuration
+      --bind <COMBO>  Propose this key combination instead of SUPER + ALT + P
+      --no-bind       Leave out the keybinding
+      --no-panel      Leave out the panel (and the keybinding, which needs it)
+      --no-launcher   Leave out the launcher entry
+  -y, --yes           Accept every proposal without asking; a taken combination is still refused
+  -h, --help          Print help
+
+$ portico desktop uninstall --help
+Remove what `portico desktop install` created, after a preview
+
+Usage: portico desktop uninstall [OPTIONS]
+
+Options:
+  -y, --yes   
+  -h, --help  Print help
+
+$ portico desktop status --help
+Show what is installed
+
+Usage: portico desktop status
+
+Options:
+  -h, --help  Print help
+

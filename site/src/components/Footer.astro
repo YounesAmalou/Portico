@@ -1,0 +1,82 @@
+---
+import { REPOSITORY, VERSION, url } from '../site.ts';
+---
+
+<footer class="field">
+  <p class="frieze" aria-hidden="true">Portico</p>
+  <div class="steps">
+    <nav class="wrap" aria-label="Footer">
+      <a href={url('docs/')}>Documentation</a>
+      <a href={url('docs/cli-reference/')}>Commands</a>
+      <a href={url('docs/tui-keys/')}>Keys</a>
+      <a href={REPOSITORY}>Source</a>
+      <a href={`${REPOSITORY}/releases`}>Releases</a>
+      <a href={`${REPOSITORY}/issues`}>Issues</a>
+      <a href="https://crates.io/crates/portico-ssh">crates.io</a>
+    </nav>
+    <p class="wrap">
+      Portico {VERSION} is free software under the <a href={`${REPOSITORY}/blob/main/LICENSE-MIT`}>MIT</a> or{' '}
+      <a href={`${REPOSITORY}/blob/main/LICENSE-APACHE`}>Apache 2.0</a> licence.
+    </p>
+  </div>
+</footer>
+
+<style>
+  footer {
+    overflow: clip;
+  }
+  /* The name, cut into the stone over the steps. */
+  .frieze {
+    padding-top: 0.12em;
+    margin-bottom: -0.215em;
+    font: 750 29.5vw / 0.9 var(--flare);
+    letter-spacing: -0.045em;
+    text-align: center;
+    white-space: nowrap;
+    color: light-dark(#1f5a4e, #1a443d);
+  }
+  /* It rises from behind the steps as the page ends. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .frieze {
+        animation-name: rise;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry;
+      }
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(40%);
+    }
+  }
+  .steps {
+    position: relative;
+    background: light-dark(#0c2d29, #071110);
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 clamp(1.25rem, 3vw, 2.5rem);
+    padding-top: 1.5rem;
+    font-weight: 600;
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    text-decoration-color: transparent;
+  }
+  @media (hover: hover) {
+    nav a:hover {
+      text-decoration-color: var(--lamp);
+    }
+  }
+  .steps p {
+    padding-block: 0.75rem 2rem;
+    color: var(--field-soft);
+    font-size: 1rem;
+  }
+</style>

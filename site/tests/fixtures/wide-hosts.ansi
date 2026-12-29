@@ -1,0 +1,26 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /─────────────────────────────────┐┌Details─────────────────────────────────────────────────────────────────────┐
+│[7m  bastion  external                     [0m││Ownership: external                                                         │
+│  build  external                       ││Source: /home/deploy/.ssh/config                                            │
+│  prod-db  managed                      ││                                                                            │
+│  pve  managed                          ││HostName     bastion.example.com                                            │
+│  staging  managed                      ││User         deploy                                                         │
+│  web-01  managed                       ││Port         22                                                             │
+│                                        ││ProxyJump    —                                                              │
+│                                        ││                                                                            │
+│                                        ││Agent        SSH agent · 1 key  /run/user/1000/ssh-agent.sock               │
+│                                        ││IdentityFile ~/.ssh/id_ed25519  ✓ in agent  deploy@workstation              │
+│                                        ││Also offered none                                                           │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+│                                        ││                                                                            │
+└────────────────────────────────────────┘└────────────────────────────────────────────────────────────────────────────┘
+↑↓ move  / filter  a add  m adopt  r refresh  t test  Enter connect  n new terminal  f forward  c containers  Tab/1-5
+tabs  , settings  q quit

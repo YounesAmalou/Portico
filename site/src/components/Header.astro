@@ -1,0 +1,136 @@
+---
+import { REPOSITORY, url } from '../site.ts';
+import Mark from './Mark.astro';
+
+const here = Astro.url.pathname;
+const docs = here.startsWith(url('docs'));
+---
+
+<header class="bar wrap">
+  <a class="name" href={url()} aria-current={here === url() ? 'page' : undefined}><Mark />Portico</a>
+  <nav aria-label="Site">
+    <a href={url('docs/')} aria-current={docs ? 'true' : undefined}>Docs</a>
+    <a class="install" href={url('#install')}>Install</a>
+    <a href={REPOSITORY}>GitHub</a>
+    <button class="theme js" type="button" aria-label="Switch between day and night">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path class="sun" d="M4 12a8 8 0 0 1 16 0z"></path>
+        <path d="M2 14h20v3H2z"></path>
+        <path class="moon" d="M9 3a8 8 0 1 0 9 9A9 9 0 0 1 9 3z"></path>
+      </svg>
+    </button>
+  </nav>
+</header>
+
+<style>
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: var(--bar);
+    background: var(--ground);
+  }
+  a {
+    text-decoration-color: transparent;
+  }
+  .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 2.75rem;
+    font: 700 1.5rem / 1 var(--flare);
+    letter-spacing: -0.015em;
+    text-decoration: none;
+    --lit: light-dark(#a56a00, #f6b73c);
+  }
+  nav {
+    display: flex;
+    align-items: center;
+    gap: clamp(0.875rem, 2.4vw, 2rem);
+    font-weight: 550;
+  }
+  nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+  nav a[aria-current] {
+    text-decoration-color: var(--lamp);
+  }
+  @media (hover: hover) {
+    nav a:hover {
+      text-decoration-color: currentcolor;
+    }
+  }
+  .theme {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-right: -0.625rem;
+  }
+  .theme svg {
+    fill: currentcolor;
+    transition: transform 140ms var(--ease-out);
+  }
+  @media (hover: hover) {
+    .theme:hover svg {
+      transform: rotate(-12deg);
+    }
+  }
+  .theme:active svg {
+    transform: translateY(2px);
+  }
+  /* By day the button shows the moon that follows, by night the sunrise. */
+  .sun,
+  .sun + path {
+    opacity: 0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) :is(.sun, .sun + path) {
+      opacity: 1;
+    }
+    :global(:root:not([data-theme='light'])) .moon {
+      opacity: 0;
+    }
+  }
+  :global(:root[data-theme='dark']) :is(.sun, .sun + path) {
+    opacity: 1;
+  }
+  :global(:root[data-theme='dark']) .moon {
+    opacity: 0;
+  }
+  @media (max-width: 30rem) {
+    nav .install {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const root = document.documentElement;
+  let turn: ViewTransition | undefined;
+
+  function change() {
+    const night = matchMedia('(prefers-color-scheme: dark)').matches;
+    const now = root.dataset['theme'] ?? (night ? 'dark' : 'light');
+    root.dataset['theme'] = now === 'dark' ? 'light' : 'dark';
+    try {
+      localStorage.setItem('theme', root.dataset['theme']);
+    } catch {
+      // Storage is blocked: the choice lasts for this page.
+    }
+  }
+
+  document.querySelector('.theme')!.addEventListener('click', async () => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      change();
+      return;
+    }
+    root.dataset['turning'] = '';
+    const mine = (turn = document.startViewTransition(change));
+    // A second press ends the first turn and starts its own.
+    await mine.finished;
+    if (turn === mine) delete root.dataset['turning'];
+  });
+</script>

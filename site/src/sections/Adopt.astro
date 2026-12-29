@@ -1,0 +1,135 @@
+---
+// The preview `portico adopt bastion` prints, as the two files it is about.
+const block = [
+  '# Office gateway',
+  'Host bastion',
+  '    HostName bastion.example.com',
+  '    User deploy',
+  '    IdentityFile ~/.ssh/id_ed25519',
+];
+---
+
+<section class="adopt" aria-labelledby="adopt">
+  <div class="inner wrap">
+    <div class="text" data-rise>
+      <h2 id="adopt">Keep the config you already have</h2>
+      <p>
+        Hosts from your own <code>~/.ssh/config</code> show up from the first start, read-only. When
+        you want to edit one in Portico, adopt it: the block moves over, comments included, and
+        <code>ssh bastion</code> behaves exactly as before.
+      </p>
+      <p>
+        If OpenSSH would resolve the host differently after the move, Portico refuses and says why.
+        <code>portico export</code> moves hosts back.
+      </p>
+    </div>
+    <figure data-ui data-reveal>
+      <figcaption><code>portico adopt bastion</code> shows both files first</figcaption>
+      <div class="files">
+        <div class="file">
+          <p>~/.ssh/config</p>
+          <pre class="out">{block.map((line, i) => <span>{`-${i + 2}: ${line}\n`}</span>)}</pre>
+        </div>
+        <div class="file">
+          <p>~/.ssh/portico/config</p>
+          <pre class="in">{block.map((line, i) => <span>{`+${i + 3}: ${line}\n`}</span>)}</pre>
+        </div>
+      </div>
+      <p class="ask"><code>Adopt 1 host? [y/N]</code></p>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .adopt {
+    background: var(--slab);
+  }
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 4vw, 3.5rem) var(--gutter);
+    padding-block: clamp(4rem, 9vw, 8rem);
+  }
+  .text {
+    display: grid;
+    gap: 1.25rem;
+    align-content: start;
+  }
+  .text p {
+    max-width: 34rem;
+  }
+  figure {
+    align-self: end;
+    min-width: 0;
+    background: var(--term);
+    color: var(--term-ink);
+    --focus: var(--lamp);
+  }
+  figcaption,
+  .ask {
+    padding: 1rem 1.25rem;
+    font-size: 1rem;
+  }
+  .files {
+    display: grid;
+    overflow: hidden;
+  }
+  .file {
+    min-width: 0;
+    padding: 1rem 1.25rem 1.25rem;
+    background: #112a26;
+  }
+  .file:last-child {
+    background: #1a3a34;
+  }
+  .file p {
+    font: 700 1rem / 1.5 var(--mono);
+  }
+  pre {
+    overflow-x: auto;
+    padding-top: 0.5rem;
+    font-size: clamp(0.8125rem, 3.4vw, 1rem);
+    line-height: 1.5;
+  }
+  pre span {
+    display: block;
+    transition:
+      transform 700ms var(--ease-expo),
+      opacity 240ms;
+  }
+  .out {
+    color: var(--bad);
+  }
+  .in {
+    color: var(--good);
+  }
+  .in span:nth-child(2) {
+    transition-delay: 60ms;
+  }
+  .in span:nth-child(3) {
+    transition-delay: 120ms;
+  }
+  .in span:nth-child(4) {
+    transition-delay: 180ms;
+  }
+  .in span:nth-child(5) {
+    transition-delay: 240ms;
+  }
+  .adopt figure[data-wait] .in span {
+    transform: translateX(-6rem);
+    opacity: 0;
+  }
+  @media (min-width: 60rem) {
+    .text {
+      grid-template-columns: 7fr 5fr;
+      column-gap: var(--gutter);
+    }
+    h2 {
+      grid-row: 1 / 3;
+      max-width: 9em;
+    }
+    .files {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

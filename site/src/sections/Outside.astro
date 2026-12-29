@@ -1,0 +1,124 @@
+---
+import { Image } from 'astro:assets';
+import panel from '../assets/panel.png';
+import { url } from '../site.ts';
+---
+
+<section class="outside" aria-labelledby="outside">
+  <div class="picture">
+    <Image
+      src={panel}
+      alt="Portico's desktop panel: the tunnels db, grafana and socks with Stop and Start buttons, the hosts below them, and web-01 expanded to its containers."
+      widths={[480, 720, 944]}
+      sizes="(min-width: 60rem) 36vw, 100vw"
+    />
+  </div>
+  <div class="text">
+    <h2 id="outside">The same hosts, outside the terminal</h2>
+    <div data-rise>
+      <h3>On the desktop</h3>
+      <p>
+        A Quickshell panel on Linux, a menu bar app on macOS and a tray app on Windows. They connect,
+        open container shells and start or stop tunnels. <code>portico desktop install</code> shows
+        its whole plan, then asks about each part.
+      </p>
+    </div>
+    <div data-rise>
+      <h3>In scripts</h3>
+      <p>
+        <code>--json</code> prints one versioned document per command, never asks a question and
+        never prints key material.
+      </p>
+      <pre tabindex="0" role="group" aria-label="Example"><b>$ portico tunnels --json | jq -r '.tunnels[] | select(.status.state == "running").name'</b>
+db
+socks</pre>
+      <p><a href={url('docs/json-output/')}>Every document and field</a></p>
+    </div>
+    <div data-rise>
+      <h3>With coding agents</h3>
+      <p>
+        A skill file teaches Claude Code, Codex, OpenCode and Copilot CLI which commands to run, and to
+        ask you before they change a host. <a href={url('docs/coding-agents/')}>Set&nbsp;it&nbsp;up</a>
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .outside {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .picture {
+    overflow: clip;
+    display: grid;
+    place-items: end center;
+    background: var(--wall);
+    padding: clamp(1.5rem, 4vw, 4rem) clamp(1rem, 2.2vw, 4rem) 0;
+  }
+  .picture :global(img) {
+    width: min(100%, 36rem);
+    height: auto;
+    border: solid var(--stone);
+    border-width: 0.875rem 0.875rem 0;
+  }
+  .text {
+    display: grid;
+    align-content: center;
+    gap: clamp(1.75rem, 2.8vw, 2.5rem);
+    padding: clamp(3.5rem, 7vw, 7rem) var(--margin);
+    min-width: 0;
+  }
+  .text > div {
+    display: grid;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+  h3 {
+    font-size: clamp(1.375rem, 1.8vw, 1.875rem);
+  }
+  p {
+    max-width: 38rem;
+  }
+  pre {
+    padding: 1rem 1.25rem;
+    overflow-x: auto;
+    background: var(--block);
+    color: var(--term-ink);
+    font-size: 1rem;
+    line-height: 1.5;
+    --focus: light-dark(#10231f, #f6b73c);
+  }
+  pre b {
+    font-weight: 400;
+    color: #b4c8be;
+  }
+  /* The panel slides up from behind the floor. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .picture {
+        view-timeline: --picture;
+      }
+      .picture :global(img) {
+        animation-name: up;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --picture;
+        animation-range: cover 0vh cover 70vh;
+      }
+    }
+  }
+  @keyframes up {
+    from {
+      transform: translateY(18%);
+    }
+  }
+  @media (min-width: 60rem) {
+    .outside {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    }
+    .text {
+      padding-left: clamp(2rem, 5vw, 6rem);
+    }
+  }
+</style>

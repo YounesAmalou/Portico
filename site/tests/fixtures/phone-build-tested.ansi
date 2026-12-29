@@ -1,0 +1,28 @@
+ [1;7m1 Hosts[0m │ 2 │ 3 │ 4 │ 5
+┌Hosts /────────┐┌Trust host key───────────────┐
+│  bastion  exte││build.example.com presents an│
+│[7m  build  extern[0m││ED25519 key with fingerprint │
+│  prod-db  mana││SHA256:qF9fLNlUmHC5+Q2IHDyEvk│
+│  pve  managed ││FNGHjzalRHmznVeXTUo0s        │
+│  staging  mana││Compare it with the          │
+│  web-01  manag││fingerprint from the server's│
+│               ││administrator or console.    │
+│               ││                             │
+│               ││Trust it and test again? y/N │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+│               ││                             │
+└───────────────┘└─────────────────────────────┘
+y trust and test again  n/Esc keep it untrusted

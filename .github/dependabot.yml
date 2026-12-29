@@ -25,3 +25,12 @@ updates:
     groups:
       cargo-minor-and-patch:
         update-types: [minor, patch]
+
+  # The website (site/).
+  - package-ecosystem: bun
+    directory: /site
+    schedule:
+      interval: weekly
+    groups:
+      site-minor-and-patch:
+        update-types: [minor, patch]

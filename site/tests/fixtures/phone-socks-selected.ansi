@@ -1,0 +1,28 @@
+ 1 │ [1;7m2 Tunnels[0m │ 3 │ 4 │ 5
+┌Tunnels /─────────────┐┌Details───────────────┐
+│db                    ││Name:    socks        │
+│grafana               ││Reaches: bastion      │
+│[7msocks                 [0m││Host:    bastion      │
+│_prod-db-5432 [2mtemporar[0m││Forward: dynamic -D   │
+│                      ││1080                  │
+│                      ││Status:  [38;5;2mrunning[39m — pid│
+│                      ││68, since 06:28       │
+│                      ││Command: ssh -f -N -o │
+│                      ││ExitOnForwardFailure=y│
+│                      ││es -o BatchMode=yes -o│
+│                      ││ControlMaster=no -o   │
+│                      ││ControlPath=none -o   │
+│                      ││RemoteCommand=none -E │
+│                      ││/run/user/1000/portico│
+│                      ││/tunnels/socks.log -D │
+│                      ││1080 -- bastion       │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+└[2m running tunnels keep [0m┘└──────────────────────┘
+↑↓ move  / filter  s stop  a add  e edit  x
+remove  r refresh  Tab/1-5 tabs  , settings  q

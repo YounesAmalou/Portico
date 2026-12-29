@@ -1,0 +1,28 @@
+ 1 │ [1;7m2 Tunnels[0m │ 3 │ 4 │ 5
+┌Tunnels /─────────────┐┌Details───────────────┐
+│db                    ││Name:    grafana      │
+│[7mgrafana               [0m││Reaches: web-01       │
+│socks                 ││Host:    web-01       │
+│_prod-db-5432 [2mtemporar[0m││Forward: local -L     │
+│                      ││127.0.0.1:3000:localho│
+│                      ││st:3000               │
+│                      ││Status:  [2mstopped[0m      │
+│                      ││Command: ssh -f -N -o │
+│                      ││ExitOnForwardFailure=y│
+│                      ││es -o BatchMode=yes -o│
+│                      ││ControlMaster=no -o   │
+│                      ││ControlPath=none -o   │
+│                      ││RemoteCommand=none -E │
+│                      ││/run/user/1000/portico│
+│                      ││/tunnels/grafana.log  │
+│                      ││-L                    │
+│                      ││127.0.0.1:3000:localho│
+│                      ││st:3000 -- web-01     │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+└[2m running tunnels keep [0m┘└──────────────────────┘
+Stopped grafana
+↑↓ move  / filter  s start  a add  e edit  x
+remove  y copy  b open  r refresh  Tab/1-5 tabs
+, settings  q quit

@@ -748,3 +748,48 @@ fn winget_gets_a_pull_request_with_its_own_secret_only_after_the_release() {
     }
     assert!(!rehearsal.contains("secrets."));
 }
+
+/// The website's command reference is rendered from this snapshot of every command's `--help`,
+/// and the site checks the commands in its own pages against it. Linux only: `desktop install`
+/// has other options elsewhere.
+#[cfg(target_os = "linux")]
+#[test]
+fn website_command_reference_matches_the_binary() {
+    fn help(path: &[&str], out: &mut String) {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_portico"))
+            .args(path)
+            .arg("--help")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "portico {path:?} --help failed");
+        let text = String::from_utf8(output.stdout).unwrap();
+        let name: String = path.iter().map(|part| format!(" {part}")).collect();
+        out.push_str(&format!("$ portico{name} --help\n{}\n\n", text.trim_end()));
+        let commands = text
+            .lines()
+            .skip_while(|line| *line != "Commands:")
+            .skip(1)
+            .take_while(|line| !line.is_empty())
+            // A wrapped description is indented deeper than the command it belongs to.
+            .filter(|line| line.starts_with("  ") && !line.starts_with("   "))
+            .filter_map(|line| line.split_whitespace().next());
+        for command in commands.filter(|command| *command != "help") {
+            help(&[path, &[command]].concat(), out);
+        }
+    }
+
+    let mut current = String::new();
+    help(&[], &mut current);
+    let snapshot = "site/src/data/cli-help.txt";
+    if std::env::var_os("PORTICO_BLESS").is_some() {
+        fs::write(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join(snapshot),
+            &current,
+        )
+        .unwrap();
+    }
+    assert!(
+        read(snapshot) == current,
+        "{snapshot} is out of date; run PORTICO_BLESS=1 cargo test --test docs"
+    );
+}

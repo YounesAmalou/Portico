@@ -1,0 +1,26 @@
+ 1 Hosts │ [1;7m2 Tunnels[0m │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Tunnels /─────────────────────────────────────────────────┐┌Details───────────────────────────────────────────────────┐
+│[7mdb       prod-db  127.0.0.1:5432  [38;5;2mrunning[39m                 [0m││Name:    db                                               │
+│grafana  web-01   127.0.0.1:3000  [2mstopped[0m                 ││Reaches: prod-db                                          │
+│socks    bastion  socks 1080      [38;5;2mrunning[39m                 ││Host:    prod-db                                          │
+│                                                          ││Forward: local -L 127.0.0.1:5432:localhost:5432           │
+│                                                          ││Status:  [38;5;2mrunning[39m — pid 233, since 06:26                   │
+│                                                          ││Command: ssh -f -N -o ExitOnForwardFailure=yes -o         │
+│                                                          ││BatchMode=yes -o ControlMaster=no -o ControlPath=none -o  │
+│                                                          ││RemoteCommand=none -E                                     │
+│                                                          ││/run/user/1000/portico/tunnels/db.log -L                  │
+│                                                          ││127.0.0.1:5432:localhost:5432 -- prod-db                  │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+│                                                          ││                                                          │
+└[2m running tunnels keep running after q [0m────────────────────┘└──────────────────────────────────────────────────────────┘
+Started db (pid 233)
+↑↓ move  / filter  s stop  a add  e edit  x remove  y copy  b open  r refresh  Tab/1-5 tabs  , settings  q quit

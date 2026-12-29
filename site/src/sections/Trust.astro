@@ -1,0 +1,67 @@
+---
+const facts = [
+  ['No daemon', 'Portico has no service of its own. A tunnel is an ordinary <code>ssh</code> process, which outlives Portico.'],
+  ['No database', 'Two text files in <code>~/.ssh/portico</code>: <code>config</code>, which OpenSSH reads through one <code>Include</code> line, and <code>tunnels</code>, which it never opens.'],
+  ['Private keys stay unread', 'Portico checks that key files exist, reads public keys with <code>ssh-keygen -l</code> and asks agents for their list with <code>ssh-add -l</code>.'],
+  ['OpenSSH checks every change', 'A new config is validated by <code>ssh</code> before it replaces the old one, which stays beside it as <code>config.bak</code>.'],
+  ['You see it before it is written', '<code>init</code>, <code>adopt</code> and <code>export</code> print the exact lines they will change in your own files, and ask.'],
+  ['Remove it and nothing breaks', 'Your hosts are still plain OpenSSH config. <code>ssh prod-db</code> connects with Portico, without it and after it.'],
+];
+---
+
+<section class="trust field" aria-labelledby="trust">
+  <div class="inner wrap">
+    <h2 id="trust">OpenSSH stays in charge</h2>
+    <dl>
+      {facts.map(([term, detail]) => (
+        <div data-rise>
+          <dt>{term}</dt>
+          <dd set:html={detail} />
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>
+
+<style>
+  .trust {
+    background: light-dark(#12403a, #071110);
+  }
+  .inner {
+    display: grid;
+    gap: clamp(2.5rem, 5vw, 4rem) var(--gutter);
+    padding-block: var(--section);
+  }
+  dl {
+    display: grid;
+    gap: clamp(1.75rem, 3vw, 2.75rem);
+  }
+  dl div {
+    display: grid;
+    gap: 0.375rem var(--gutter);
+  }
+  dt {
+    font: 700 clamp(1.5rem, 2.1vw, 2.25rem) / 1.1 var(--flare);
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+  }
+  dd {
+    max-width: 34rem;
+  }
+  dd :global(code) {
+    white-space: nowrap;
+  }
+  @media (min-width: 60rem) {
+    .inner {
+      grid-template-columns: 5fr 7fr;
+    }
+    h2 {
+      position: sticky;
+      top: 3rem;
+      align-self: start;
+    }
+    dl div {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+</style>

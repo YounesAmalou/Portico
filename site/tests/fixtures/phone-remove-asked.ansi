@@ -1,0 +1,28 @@
+ 1 │ [1;7m2 Tunnels[0m │ 3 │ 4 │ 5
+┌Tunnels /─────────────┐┌Stop forward──────────┐
+│db                    ││Stop and remove       │
+│grafana               ││_prod-db-5432? (y/n)  │
+│socks                 ││                      │
+│[7m_prod-db-5432 [2mtemporar[0m││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+│                      ││                      │
+└[2m running tunnels keep [0m┘└──────────────────────┘
+y stop and remove  n cancel

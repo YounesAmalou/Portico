@@ -1,0 +1,3 @@
+# Astro, its type checker and Pagefind run on Bun too, not on Node.
+[run]
+bun = true

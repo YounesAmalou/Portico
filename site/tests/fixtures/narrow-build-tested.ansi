@@ -1,0 +1,32 @@
+ [1;7m1 Hosts[0m │ 2 Tunnels │ 3 Docker │ 4 Podman │ 5 Proxmox
+┌Hosts /───────────┐┌Trust host key────────────────────┐
+│  bastion  externa││build.example.com presents an     │
+│[7m  build  external [0m││ED25519 key with fingerprint      │
+│  prod-db  managed││SHA256:qF9fLNlUmHC5+Q2IHDyEvkFNGHj│
+│  pve  managed    ││zalRHmznVeXTUo0s                  │
+│  staging  managed││Compare it with the fingerprint   │
+│  web-01  managed ││from the server's administrator or│
+│                  ││console.                          │
+│                  ││                                  │
+│                  ││Trust it and test again? y/N      │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+│                  ││                                  │
+└──────────────────┘└──────────────────────────────────┘
+y trust and test again  n/Esc keep it untrusted

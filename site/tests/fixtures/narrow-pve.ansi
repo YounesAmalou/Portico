@@ -1,0 +1,32 @@
+ 1 Hosts │ 2 Tunnels │ 3 Docker │ 4 Podman │ [1;7m5 Proxmox[0m
+Target: pve[2m   h change  L this machine[0m
+┌Proxmox /─────────────────┐┌Container─────────────────┐
+│[1mProxmox containers[0m        ││name: git                 │
+│> git  [2mrunning[0m            ││id: 101                   │
+│  mail  [2mrunning[0m           ││status: running           │
+│user: root (Proxmox)      ││user: root (Proxmox)      │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+│                          ││                          │
+└──────────────────────────┘└──────────────────────────┘
+↑↓ choose  / filter  Enter shell  n new terminal  f
+forward  h target  L this machine  r refresh  Tab/1-5
+tabs  , settings  q quit

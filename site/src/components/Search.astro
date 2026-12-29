@@ -1,0 +1,228 @@
+---
+import { url } from '../site.ts';
+---
+
+<button class="open js" type="button" aria-keyshortcuts="/">
+  Search <kbd aria-hidden="true">/</kbd>
+</button>
+<dialog class="search" aria-label="Search the docs" data-index={url('pagefind/pagefind.js')}>
+  <form method="dialog">
+    <label class="hidden" for="search">Search the docs</label>
+    <span aria-hidden="true">/</span>
+    <input id="search" type="search" autocomplete="off" spellcheck="false" placeholder="tunnel, passphrase, --json" />
+    <button type="submit" value="close">Close</button>
+  </form>
+  <p class="state" role="status"></p>
+  <ol class="results"></ol>
+</dialog>
+
+<style is:global>
+  .open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    background: var(--slab);
+    font-weight: 550;
+  }
+  .open kbd {
+    padding: 0 0.4em;
+    background: var(--ground);
+  }
+  @media (hover: none) {
+    .open kbd {
+      display: none;
+    }
+  }
+  @media (hover: hover) {
+    .open:hover {
+      background: var(--ink);
+      color: var(--ground);
+    }
+    .open:hover kbd {
+      background: none;
+    }
+  }
+  .search {
+    --focus: var(--lamp);
+    width: min(46rem, 100vw - 2rem);
+    max-height: min(44rem, 100dvh - 4rem);
+    margin: 2rem auto auto;
+    padding: 0;
+    border: 0;
+    overflow-y: auto;
+    background: var(--door);
+    color: var(--field-ink);
+  }
+  .search::backdrop {
+    background: rgb(7 17 16 / 0.6);
+  }
+  .search[open] {
+    animation: drop 240ms var(--ease-out);
+  }
+  @keyframes drop {
+    from {
+      transform: translateY(-1rem);
+      opacity: 0;
+    }
+  }
+  .search form {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    background: var(--term);
+    font: 400 1.375rem / 1 var(--mono);
+  }
+  .search form span {
+    padding-left: 1.25rem;
+    color: var(--term-soft);
+  }
+  .search input {
+    flex: 1;
+    min-width: 0;
+    min-height: 4rem;
+    padding: 0 0.625rem;
+    background: none;
+    border: 0;
+    outline: none;
+    caret-color: var(--lamp);
+  }
+  .search input::placeholder {
+    color: var(--term-soft);
+    opacity: 1;
+  }
+  .search input::-webkit-search-cancel-button {
+    display: none;
+  }
+  .search form button {
+    align-self: stretch;
+    padding: 0 1.25rem;
+    font: 600 1rem / 1 var(--text);
+  }
+  .search .state {
+    padding: 1rem 1.25rem;
+  }
+  .search .state:empty {
+    display: none;
+  }
+  .results {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .results a {
+    display: block;
+    padding: 0.875rem 1.25rem;
+    text-decoration: none;
+    line-height: 1.4;
+  }
+  .results b {
+    display: block;
+    font: 700 1.1875rem / 1.3 var(--flare);
+  }
+  .results span {
+    font-size: 1rem;
+    color: var(--field-soft);
+  }
+  .results mark {
+    background: none;
+    color: var(--lamp);
+  }
+  .results a:is(:hover, :focus-visible) {
+    background: var(--lamp);
+    color: var(--lamp-ink);
+    outline: none;
+  }
+  .results a:is(:hover, :focus-visible) :is(span, mark) {
+    color: inherit;
+  }
+  .results mark {
+    font-weight: 700;
+  }
+</style>
+
+<script>
+  type Result = { url: string; title: string; excerpt: string };
+  type Data = { url: string; excerpt: string; meta: { title: string }; sub_results: Result[] };
+  type Index = {
+    debouncedSearch(query: string): Promise<{ results: { data(): Promise<Data> }[] } | null>;
+  };
+
+  const dialog = document.querySelector<HTMLDialogElement>('.search')!;
+  const input = dialog.querySelector('input')!;
+  const state = dialog.querySelector('.state')!;
+  const results = dialog.querySelector('.results')!;
+  let index: Promise<Index> | undefined;
+
+  function open() {
+    dialog.showModal();
+    input.select();
+    // The index is made by the build (`pagefind --site dist`), and loaded for the first search.
+    index ??= import(/* @vite-ignore */ dialog.dataset['index']!) as Promise<Index>;
+    index.catch(() => {
+      state.textContent = 'The search index could not be loaded.';
+    });
+  }
+
+  document.querySelector('.open')!.addEventListener('click', open);
+  document.addEventListener('keydown', (event) => {
+    const typing = (event.target as Element).closest('input, textarea, select');
+    if (event.key !== '/' || typing || dialog.open || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    open();
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog || (event.target as Element).closest('a')) dialog.close();
+  });
+
+  input.addEventListener('input', async () => {
+    const query = input.value.trim();
+    if (!query) {
+      results.replaceChildren();
+      state.textContent = '';
+      return;
+    }
+    const found = await (await index)?.debouncedSearch(query);
+    if (!found) return;
+    const data = await Promise.all(found.results.slice(0, 6).map((result) => result.data()));
+    if (query !== input.value.trim()) return;
+    const rows = data.flatMap((page) =>
+      page.sub_results.slice(0, 3).map((part) => ({
+        ...part,
+        title: part.title === page.meta.title ? part.title : `${page.meta.title}: ${part.title}`,
+      })),
+    );
+    state.textContent = rows.length ? '' : `Nothing about “${query}”.`;
+    results.replaceChildren(
+      ...rows.map(({ url, title, excerpt }) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = url;
+        link.append(Object.assign(document.createElement('b'), { textContent: title }));
+        // Pagefind escapes the page's text and adds only <mark>.
+        link.append(Object.assign(document.createElement('span'), { innerHTML: excerpt }));
+        item.append(link);
+        return item;
+      }),
+    );
+  });
+
+  // Arrows walk from the field through the results.
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target === input) {
+      event.preventDefault();
+      results.querySelector('a')?.click();
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const stops = [input, ...results.querySelectorAll('a')] as HTMLElement[];
+    const at = stops.indexOf(document.activeElement as HTMLElement);
+    const next = stops[at + (event.key === 'ArrowDown' ? 1 : -1)];
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  });
+</script>

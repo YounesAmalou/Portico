@@ -1,0 +1,222 @@
+---
+import { ways } from '../data/install.ts';
+import { REPOSITORY, VERSION, url } from '../site.ts';
+
+const cpus = [
+  ['x64', 'x86-64'],
+  ['arm64', 'ARM64'],
+] as const;
+/** Which pair of choices shows which command; the browser needs no script for it. */
+const rules = ways
+  .flatMap(({ id }) =>
+    cpus.map(
+      ([cpu]) =>
+        `.install:has(#os-${id}:checked):has(#cpu-${cpu}:checked) [data-way="${id}-${cpu}"]`,
+    ),
+  )
+  .join(',');
+---
+
+<section class="install" id="install" aria-labelledby="install-title">
+  <Fragment set:html={`<style>${rules}{display:grid}</style>`} />
+  <div class="inner wrap" data-rise>
+    <h2 id="install-title">Install Portico {VERSION}</h2>
+    <form>
+      <fieldset>
+        <legend>System</legend>
+        {ways.map(({ id, name }, i) => (
+          <label>
+            <input type="radio" name="os" id={`os-${id}`} checked={i === 0} />
+            <span>{name}</span>
+          </label>
+        ))}
+      </fieldset>
+      <fieldset class="cpu">
+        <legend>Processor</legend>
+        {cpus.map(([cpu, name], i) => (
+          <label>
+            <input type="radio" name="cpu" id={`cpu-${cpu}`} checked={i === 0} />
+            <span>{name}</span>
+          </label>
+        ))}
+      </fieldset>
+    </form>
+    <div class="ways">
+      {ways.flatMap((way) =>
+        cpus.map(([cpu]) => (
+          <div class="way" data-way={`${way.id}-${cpu}`}>
+            <div class="command">
+              <pre tabindex="0" role="group" aria-label={`Install on ${way.name}`}><code>{way[cpu]}</code></pre>
+              <button class="copy js" type="button" aria-label="Copy the install commands">Copy</button>
+            </div>
+            <p>{way.note}</p>
+          </div>
+        )),
+      )}
+      <div class="way next">
+        <div class="command">
+          <pre tabindex="0" role="group" aria-label="First run"><code>portico init{'\n'}portico</code></pre>
+          <button class="copy js" type="button" aria-label="Copy the first commands">Copy</button>
+        </div>
+        <p>
+          <code>init</code> shows the one <code>Include</code> line it adds to <code>~/.ssh/config</code>,
+          and asks. <a href={url('docs/')}>Getting started</a> goes on from there.
+        </p>
+      </div>
+    </div>
+    <p class="more">
+      Homebrew, winget and the AUR have no Portico package yet. Every release file has a checksum and a
+      signed build attestation: <a href={url('docs/#verify-a-download')}>verify a download</a>, or see{' '}
+      <a href={`${REPOSITORY}/releases`}>all files</a>.
+    </p>
+  </div>
+</section>
+
+<style>
+  /* The last door is the page itself: you stand in its light. */
+  .install {
+    background: var(--lamp);
+    color: var(--lamp-ink);
+    --focus: var(--lamp-ink);
+    --block: #0a1a18;
+  }
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(1.75rem, 3vw, 2.5rem);
+    padding-block: clamp(4rem, 9vw, 8rem);
+  }
+  h2 {
+    font-size: clamp(2.375rem, 7.4vw, 9rem);
+    font-weight: 750;
+    letter-spacing: -0.035em;
+  }
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem var(--gutter);
+    justify-content: space-between;
+  }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0 0 0.5rem;
+    font-weight: 650;
+  }
+  label {
+    position: relative;
+    display: inline-flex;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  label span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0.375rem 1rem;
+    background: #ffd98a;
+    font-weight: 600;
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 180ms,
+      color 180ms;
+  }
+  label:active span {
+    transform: translateY(2px);
+  }
+  input:checked + span {
+    background: var(--lamp-ink);
+    color: var(--lamp);
+  }
+  input:focus-visible + span {
+    outline: 3px solid var(--lamp-ink);
+    outline-offset: 3px;
+  }
+  @media (hover: hover) {
+    label:hover input:not(:checked) + span {
+      background: #ffe9bd;
+    }
+  }
+  .install:has(#os-cargo:checked) .cpu {
+    visibility: hidden;
+  }
+  .ways {
+    display: grid;
+    gap: 1.5rem var(--gutter);
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .way {
+    display: none;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 0.75rem;
+    min-width: 0;
+  }
+  .way:not(.next) {
+    animation: swap 320ms var(--ease-out);
+  }
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: translateX(-0.75rem);
+    }
+  }
+  .next {
+    display: grid;
+  }
+  .way p,
+  .more {
+    max-width: 44rem;
+  }
+  .install a {
+    text-decoration-color: currentcolor;
+    text-decoration-thickness: 0.1em;
+  }
+  @media (min-width: 60rem) {
+    .ways {
+      grid-template-columns: minmax(0, 8fr) minmax(0, 4fr);
+      min-height: 11rem;
+    }
+    .next {
+      grid-column: 2;
+    }
+  }
+</style>
+
+<script>
+  // The visitor's own system first. Nothing leaves the page.
+  const agent = navigator.userAgent;
+  const data = (navigator as Navigator & {
+    userAgentData?: { getHighEntropyValues(hints: string[]): Promise<{ architecture?: string }> };
+  }).userAgentData;
+  const pick = (id: string) => {
+    const radio = document.getElementById(id) as HTMLInputElement | null;
+    if (radio) radio.checked = true;
+  };
+  const os = /Windows/.test(agent)
+    ? 'windows'
+    : /Mac OS X/.test(agent)
+      ? 'macos'
+      : /Fedora|Red Hat/.test(agent)
+        ? 'fedora'
+        : 'debian';
+  pick(`os-${os}`);
+  // Browsers on a Mac say Intel whatever it is, and most Macs in use are not.
+  pick(`cpu-${/aarch64|arm64/i.test(agent) || os === 'macos' ? 'arm64' : 'x64'}`);
+  data
+    ?.getHighEntropyValues(['architecture'])
+    .then(({ architecture }) => architecture && pick(`cpu-${architecture === 'arm' ? 'arm64' : 'x64'}`))
+    .catch(() => {});
+</script>
