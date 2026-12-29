@@ -38,13 +38,15 @@ Private keys remain where they already live. Portico stores identity-file refere
 
 ## Install
 
-### Arch Linux (AUR)
+### Arch Linux
+
+Download `portico-X.Y.Z-1-x86_64.pkg.tar.zst` from the [latest release](https://github.com/YounesAmalou/Portico/releases/latest) and install it:
 
 ```sh
-yay -S portico
+sudo pacman -U portico-X.Y.Z-1-x86_64.pkg.tar.zst
 ```
 
-The package builds from the tagged source; `cargo` is only a build dependency and is installed and removed for you.
+Portico is not on the AUR yet, because the AUR is not accepting new accounts at the moment. Once it is there, `yay -S portico` will install it, built from the tagged source.
 
 ### macOS (Homebrew)
 
