@@ -192,9 +192,9 @@ Every line `show` prints today stays byte-for-byte unchanged (`Resolved Identity
 ```
 Agents
   1Password  ~/.1password/agent.sock  3 keys  (SSH_AUTH_SOCK, used by 2 hosts)
-    ED25519  SHA256:NQlIU/kfZu3WkN47wF0BtGzX80pA/enhVbzMcSR/mtA  VPS
-    ED25519  SHA256:Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGx5  GitHub     ~/.ssh/github.pub
-    ED25519  SHA256:9K4JN0kKozQ/OwJyNyk2DKrPia8Ufj1GmKB7ALBq/lc  codex-work
+    ED25519  SHA256:YmF6cXV4Zm9vYmFycXV1eGNvcmdlZ3JhdWx0Z2FycGx5  VPS
+    ED25519  SHA256:Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGx5  GitHub      ~/.ssh/github.pub
+    ED25519  SHA256:cXV4Zm9vYmFyYmF6cXV1eGNvcmdlZ3JhdWx0Z2FycGx5  codex-work
 
 Identity files
   ~/.ssh/github.pub    in agent   used by: github.com, gist
