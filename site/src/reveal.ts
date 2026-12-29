@@ -1,17 +1,23 @@
-// Marks a `data-reveal` element once it is on screen; its own styles say what opens then.
+// Marks what is still below the screen as waiting until it is scrolled to: the lines of a
+// `data-rise` element then rise into place, and a `data-reveal` element's own styles say what
+// opens. Nothing waits without this script, or with reduced motion.
 const watch = new IntersectionObserver(
   (entries) => {
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
-      target.setAttribute('data-in', '');
+      target.removeAttribute('data-wait');
       watch.unobserve(target);
     }
   },
-  { rootMargin: '0px 0px -25%' },
+  { rootMargin: '0px 0px -15%' },
 );
-// With reduced motion everything stands open from the start.
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-for (const element of document.querySelectorAll('[data-reveal]')) {
-  if (still) element.setAttribute('data-in', '');
-  else watch.observe(element);
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  // Measured first and changed after, so the page is laid out once.
+  const below = [...document.querySelectorAll('[data-reveal], [data-rise]')].filter(
+    (element) => element.getBoundingClientRect().top >= innerHeight,
+  );
+  for (const element of below) {
+    element.setAttribute('data-wait', '');
+    watch.observe(element);
+  }
 }

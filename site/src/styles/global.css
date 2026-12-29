@@ -80,7 +80,7 @@
 
   --small: 0.9375rem;
   --body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
-  --head: clamp(2.125rem, 1.2rem + 3.6vw, 4.5rem);
+  --head: clamp(min(2.125rem, 9.4vw), 1.2rem + 3.6vw, 4.5rem);
 
   --margin: max(clamp(1rem, 2.2vw, 2rem), (100vw - 150rem) / 2);
   --gutter: clamp(1rem, 2.4vw, 2.5rem);
@@ -177,6 +177,7 @@ a {
   text-decoration-color: var(--lamp);
   text-decoration-thickness: 0.16em;
   text-underline-offset: 0.18em;
+  transition: text-decoration-color 180ms;
 }
 @media (hover: hover) {
   a:hover {
@@ -219,7 +220,10 @@ a {
   color: var(--lamp-ink);
   font-weight: 650;
   text-decoration: none;
-  transition: transform 140ms var(--ease-out);
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 180ms,
+    color 180ms;
 }
 .button:active {
   transform: translateY(2px);
@@ -257,6 +261,10 @@ a {
   transition:
     background-color 180ms,
     color 180ms;
+}
+.copy:active {
+  background: var(--lamp);
+  color: var(--lamp-ink);
 }
 .copy[data-copied] {
   background: var(--lamp);
@@ -320,9 +328,43 @@ a {
   background: var(--busy);
 }
 
+/* Scroll-linked animations are written out property by property: the build folds the
+   `animation` shorthand and `animation-timeline` into one that browsers reject. */
+
+/* The lines of a block rise into place one after the other; see src/reveal.ts. */
+[data-rise] > * {
+  transition:
+    opacity 500ms var(--ease-out),
+    translate 800ms var(--ease-expo);
+}
+[data-rise] > :nth-child(2) {
+  transition-delay: 70ms;
+}
+[data-rise] > :nth-child(3) {
+  transition-delay: 140ms;
+}
+[data-rise] > :nth-child(n + 4) {
+  transition-delay: 210ms;
+}
+@media screen {
+  [data-rise][data-wait] > * {
+    opacity: 0;
+    translate: 0 1.5rem;
+  }
+}
+/* Going into waiting is not a movement; only coming out of it is. */
+[data-wait],
+[data-wait] * {
+  transition: none !important;
+}
+
 /* Pages of the site follow one another like rooms: the bar stays, the rest changes. */
 @view-transition {
   navigation: auto;
+}
+::view-transition {
+  /* A click during a change still reaches the page. */
+  pointer-events: none;
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -331,6 +373,37 @@ a {
 }
 .bar {
   view-transition-name: bar;
+}
+
+/* Night comes down over the page, and day rises from the floor; see Header.astro. */
+[data-turning] * {
+  view-transition-name: none !important;
+  transition: none !important;
+}
+[data-turning]::view-transition-old(root) {
+  animation: none;
+}
+[data-turning]::view-transition-new(root) {
+  animation: nightfall 700ms var(--ease-in-out);
+}
+[data-turning][data-theme='light']::view-transition-new(root) {
+  animation-name: sunrise;
+}
+@keyframes nightfall {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes sunrise {
+  from {
+    clip-path: inset(100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

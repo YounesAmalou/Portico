@@ -9,9 +9,9 @@ const block = [
 ];
 ---
 
-<section class="adopt" aria-labelledby="adopt" data-reveal>
+<section class="adopt" aria-labelledby="adopt">
   <div class="inner wrap">
-    <div class="text">
+    <div class="text" data-rise>
       <h2 id="adopt">Keep the config you already have</h2>
       <p>
         Hosts from your own <code>~/.ssh/config</code> show up from the first start, read-only. When
@@ -23,7 +23,7 @@ const block = [
         <code>portico export</code> moves hosts back.
       </p>
     </div>
-    <figure data-ui>
+    <figure data-ui data-reveal>
       <figcaption><code>portico adopt bastion</code> shows both files first</figcaption>
       <div class="files">
         <div class="file">
@@ -115,7 +115,7 @@ const block = [
   .in span:nth-child(5) {
     transition-delay: 240ms;
   }
-  :global([data-js]) .adopt:not([data-in]) .in span {
+  .adopt figure[data-wait] .in span {
     transform: translateX(-6rem);
     opacity: 0;
   }

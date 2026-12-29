@@ -17,17 +17,17 @@ The tests use temporary SSH homes and never connect to remote machines. `scripts
 
 ## Website
 
-`site/` holds the website: the landing page and the user documentation, built with [Astro](https://astro.build) into static files. It is not part of the published crate. It needs Node 24 or newer and pnpm:
+`site/` holds the website: the landing page and the user documentation, built with [Astro](https://astro.build) into static files. It is not part of the published crate. It needs [Bun](https://bun.sh) and nothing else; `site/bunfig.toml` makes Astro and its type checker run on it too:
 
 ```sh
 cd site
-pnpm install
-pnpm dev                  # http://localhost:4321/Portico/
-pnpm test                 # the playable terminal against screens captured from the real TUI
-pnpm build && pnpm check  # types, links, anchors, and every command shown
+bun install
+bun run dev                     # http://localhost:4321/Portico/
+bun run test                    # the playable terminal against screens captured from the real TUI
+bun run build && bun run check  # types, links, anchors, and every command shown
 ```
 
-- Search needs the index that `pnpm build` makes: `pnpm build && pnpm preview` shows it, `pnpm dev` does not.
+- Search needs the index that `bun run build` makes: `bun run build && bun run preview` shows it, `bun run dev` does not.
 - The documentation pages are in `site/src/content/docs/`. The README still holds the same documentation, so a change to one belongs in the other until the README becomes the short entry point (see the roadmap). `docs/json-output.md` is rendered from where it is.
 - The command reference is rendered from `site/src/data/cli-help.txt`. A test compares it with the binary; after changing the command line, run `PORTICO_BLESS=1 cargo test --test docs` on Linux and commit the file.
 - The terminal on the landing page is `site/src/tui/`, a small copy of the TUI's screens with made-up hosts. When a screen changes, capture it again as `site/tests/fixtures/README.md` describes.

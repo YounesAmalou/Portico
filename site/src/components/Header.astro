@@ -3,7 +3,7 @@ import { REPOSITORY, url } from '../site.ts';
 import Mark from './Mark.astro';
 
 const here = Astro.url.pathname;
-const docs = here.startsWith(url('docs/'));
+const docs = here.startsWith(url('docs'));
 ---
 
 <header class="bar wrap">
@@ -73,6 +73,11 @@ const docs = here.startsWith(url('docs/'));
     fill: currentcolor;
     transition: transform 140ms var(--ease-out);
   }
+  @media (hover: hover) {
+    .theme:hover svg {
+      transform: rotate(-12deg);
+    }
+  }
   .theme:active svg {
     transform: translateY(2px);
   }
@@ -104,7 +109,9 @@ const docs = here.startsWith(url('docs/'));
 
 <script>
   const root = document.documentElement;
-  document.querySelector('.theme')!.addEventListener('click', () => {
+  let turn: ViewTransition | undefined;
+
+  function change() {
     const night = matchMedia('(prefers-color-scheme: dark)').matches;
     const now = root.dataset['theme'] ?? (night ? 'dark' : 'light');
     root.dataset['theme'] = now === 'dark' ? 'light' : 'dark';
@@ -113,5 +120,17 @@ const docs = here.startsWith(url('docs/'));
     } catch {
       // Storage is blocked: the choice lasts for this page.
     }
+  }
+
+  document.querySelector('.theme')!.addEventListener('click', async () => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      change();
+      return;
+    }
+    root.dataset['turning'] = '';
+    const mine = (turn = document.startViewTransition(change));
+    // A second press ends the first turn and starts its own.
+    await mine.finished;
+    if (turn === mine) delete root.dataset['turning'];
   });
 </script>

@@ -19,7 +19,7 @@ const rules = ways
 
 <section class="install" id="install" aria-labelledby="install-title">
   <Fragment set:html={`<style>${rules}{display:grid}</style>`} />
-  <div class="inner wrap">
+  <div class="inner wrap" data-rise>
     <h2 id="install-title">Install Portico {VERSION}</h2>
     <form>
       <fieldset>
@@ -127,7 +127,10 @@ const rules = ways
     padding: 0.375rem 1rem;
     background: #ffd98a;
     font-weight: 600;
-    transition: transform 140ms var(--ease-out);
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 180ms,
+      color 180ms;
   }
   label:active span {
     transform: translateY(2px);
@@ -160,6 +163,15 @@ const rules = ways
     align-content: start;
     gap: 0.75rem;
     min-width: 0;
+  }
+  .way:not(.next) {
+    animation: swap 320ms var(--ease-out);
+  }
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: translateX(-0.75rem);
+    }
   }
   .next {
     display: grid;

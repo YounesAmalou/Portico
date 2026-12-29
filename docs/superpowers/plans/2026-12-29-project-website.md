@@ -4,7 +4,7 @@
 
 **Architecture:** Astro 7 with content collections and no UI framework. One stylesheet of tokens shared by the landing page and the docs. The playable terminal is a pure TypeScript model (`update`, `render`) used at build time and in the browser. Pagefind indexes the output.
 
-**Tech Stack:** Astro, TypeScript (strict), Pagefind, `@astrojs/sitemap`; pnpm; Node's own test runner.
+**Tech Stack:** Astro, TypeScript (strict), Pagefind, `@astrojs/sitemap`; Bun as package manager, runtime and test runner.
 
 **Spec:** `docs/superpowers/specs/2026-12-29-project-website-design.md`
 

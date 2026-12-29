@@ -14,7 +14,7 @@ const facts = [
     <h2 id="trust">OpenSSH stays in charge</h2>
     <dl>
       {facts.map(([term, detail]) => (
-        <div data-reveal>
+        <div data-rise>
           <dt>{term}</dt>
           <dd set:html={detail} />
         </div>
@@ -44,7 +44,6 @@ const facts = [
     font: 700 clamp(1.5rem, 2.1vw, 2.25rem) / 1.1 var(--flare);
     letter-spacing: -0.015em;
     text-wrap: balance;
-    transition: transform 700ms var(--ease-expo);
   }
   dd {
     max-width: 34rem;
@@ -63,9 +62,6 @@ const facts = [
     }
     dl div {
       grid-template-columns: 1fr 1fr;
-    }
-    :global([data-js]) dl div:not([data-in]) dt {
-      transform: translateX(-1.5rem);
     }
   }
 </style>

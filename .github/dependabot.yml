@@ -26,8 +26,8 @@ updates:
       cargo-minor-and-patch:
         update-types: [minor, patch]
 
-  # The website (site/) is built with pnpm, which Dependabot handles as npm.
-  - package-ecosystem: npm
+  # The website (site/).
+  - package-ecosystem: bun
     directory: /site
     schedule:
       interval: weekly

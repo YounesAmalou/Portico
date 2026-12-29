@@ -19,6 +19,13 @@ type Way = { id: string; name: string; x64: string; arm64: string; note: string 
 
 export const ways: Way[] = [
   {
+    id: 'cargo',
+    name: 'Cargo',
+    x64: 'cargo install portico-ssh',
+    arm64: 'cargo install portico-ssh',
+    note: 'Builds the portico binary from crates.io. Needs Rust 1.88 or newer.',
+  },
+  {
     id: 'debian',
     name: 'Debian, Ubuntu',
     x64: file(`portico_${v}-1_amd64.deb`, 'sudo apt install'),
@@ -59,12 +66,5 @@ export const ways: Way[] = [
     x64: zip('x86_64-pc-windows-msvc'),
     arm64: zip('aarch64-pc-windows-msvc'),
     note: 'For PowerShell. Then add that folder to your PATH. The binary is not code-signed, so SmartScreen may warn about it.',
-  },
-  {
-    id: 'cargo',
-    name: 'Cargo',
-    x64: 'cargo install portico-ssh',
-    arm64: 'cargo install portico-ssh',
-    note: 'Builds the portico binary from crates.io. Needs Rust 1.88 or newer.',
   },
 ];

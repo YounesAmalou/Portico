@@ -23,7 +23,7 @@ import { REPOSITORY, VERSION, url } from '../site.ts';
 
 <style>
   footer {
-    overflow: hidden;
+    overflow: clip;
   }
   /* The name, cut into the stone over the steps. */
   .frieze {
@@ -34,6 +34,23 @@ import { REPOSITORY, VERSION, url } from '../site.ts';
     text-align: center;
     white-space: nowrap;
     color: light-dark(#1f5a4e, #1a443d);
+  }
+  /* It rises from behind the steps as the page ends. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .frieze {
+        animation-name: rise;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: view();
+        animation-range: entry;
+      }
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(40%);
+    }
   }
   .steps {
     position: relative;

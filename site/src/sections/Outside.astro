@@ -15,7 +15,7 @@ import { url } from '../site.ts';
   </div>
   <div class="text">
     <h2 id="outside">The same hosts, outside the terminal</h2>
-    <div>
+    <div data-rise>
       <h3>On the desktop</h3>
       <p>
         A Quickshell panel on Linux, a menu bar app on macOS and a tray app on Windows. They connect,
@@ -23,7 +23,7 @@ import { url } from '../site.ts';
         its whole plan, then asks about each part.
       </p>
     </div>
-    <div>
+    <div data-rise>
       <h3>In scripts</h3>
       <p>
         <code>--json</code> prints one versioned document per command, never asks a question and
@@ -34,7 +34,7 @@ db
 socks</pre>
       <p><a href={url('docs/json-output/')}>Every document and field</a></p>
     </div>
-    <div>
+    <div data-rise>
       <h3>With coding agents</h3>
       <p>
         A skill file teaches Claude Code, Codex, OpenCode and Copilot CLI which commands to run, and to
@@ -50,6 +50,7 @@ socks</pre>
     grid-template-columns: minmax(0, 1fr);
   }
   .picture {
+    overflow: clip;
     display: grid;
     place-items: end center;
     background: var(--wall);
@@ -91,6 +92,26 @@ socks</pre>
   pre b {
     font-weight: 400;
     color: #b4c8be;
+  }
+  /* The panel slides up from behind the floor. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .picture {
+        view-timeline: --picture;
+      }
+      .picture :global(img) {
+        animation-name: up;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --picture;
+        animation-range: cover 0vh cover 70vh;
+      }
+    }
+  }
+  @keyframes up {
+    from {
+      transform: translateY(18%);
+    }
   }
   @media (min-width: 60rem) {
     .outside {

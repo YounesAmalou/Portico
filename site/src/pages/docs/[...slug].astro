@@ -110,12 +110,15 @@ const ends = ['getting-started', 'adopt-and-export', 'coding-agents'];
     padding: 0.375rem 1rem 0.375rem var(--margin);
     font-weight: 550;
     text-decoration: none;
+    transition: background-color 180ms;
   }
   .pages .end {
     margin-bottom: 1.25rem;
   }
   /* The door you stand in. */
   .pages a[aria-current] {
+    /* From page to page the lit bar slides to its new place. */
+    view-transition-name: here;
     background: var(--lamp);
     color: var(--lamp-ink);
     font-weight: 700;
@@ -194,13 +197,31 @@ const ends = ['getting-started', 'adopt-and-export', 'coding-agents'];
     line-height: 1.35;
     color: var(--soft);
     text-decoration-color: transparent;
+    transition:
+      color 180ms,
+      text-decoration-color 180ms;
   }
   .contents .deeper a {
     padding-left: 1rem;
   }
+  /* A lamp beside the list marks the section on screen; the script moves it. */
+  .contents ul {
+    position: relative;
+  }
+  .contents ul::before {
+    content: '';
+    position: absolute;
+    left: -1rem;
+    top: 0;
+    width: 0.25rem;
+    height: 1px;
+    background: var(--lamp);
+    transform-origin: 0 0;
+    transform: translateY(var(--y, 0)) scaleY(var(--h, 0));
+    transition: transform 320ms var(--ease-out);
+  }
   .contents a[aria-current] {
     color: var(--ink);
-    text-decoration-color: var(--lamp);
   }
   @media (hover: hover) {
     .contents a:hover {
@@ -337,6 +358,25 @@ const ends = ['getting-started', 'adopt-and-export', 'coding-agents'];
 </style>
 
 <style is:global>
+  /* The bar slides with the new title in it, over a page that changes in place. */
+  ::view-transition-group(here) {
+    animation-duration: 420ms;
+    animation-timing-function: var(--ease-expo);
+  }
+  ::view-transition-old(here) {
+    display: none;
+  }
+  ::view-transition-new(here) {
+    animation: none;
+  }
+  :root:active-view-transition:not([data-turning]) .docs > main {
+    animation: arrive 420ms var(--ease-expo);
+  }
+  @keyframes arrive {
+    from {
+      transform: translateY(1rem);
+    }
+  }
   .prose {
     margin-top: 2.5rem;
   }
@@ -448,6 +488,7 @@ const ends = ['getting-started', 'adopt-and-export', 'coding-agents'];
     ]),
   );
   const contents = document.querySelector<HTMLElement>('.contents')!;
+  const list = contents.querySelector('ul')!;
   contents.addEventListener('click', (event) => {
     if ((event.target as Element).closest('a') && contents.matches(':popover-open')) {
       contents.hidePopover();
@@ -466,6 +507,9 @@ const ends = ['getting-started', 'adopt-and-export', 'coding-agents'];
         if (id === first) link.setAttribute('aria-current', 'true');
         else link.removeAttribute('aria-current');
       }
+      const { offsetTop, offsetHeight } = links.get(first)!;
+      list.style.setProperty('--y', `${offsetTop}px`);
+      list.style.setProperty('--h', String(offsetHeight));
     },
     { rootMargin: '0px 0px -60%' },
   );

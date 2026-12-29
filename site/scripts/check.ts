@@ -1,6 +1,6 @@
 // Checks the built site: every internal link and anchor resolves under the path the site is served
 // from, and every `portico` command in a page exists, with the options it is shown with.
-//   pnpm build && pnpm check
+//   bun run build && bun run check
 
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';

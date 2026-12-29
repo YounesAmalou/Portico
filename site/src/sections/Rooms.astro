@@ -3,7 +3,7 @@
 ---
 
 <section class="rooms field" aria-labelledby="rooms" data-reveal>
-  <div class="text">
+  <div class="text" data-rise>
     <h2 id="rooms">A shell in any container</h2>
     <p>
       Portico asks Docker, Podman or a Proxmox VE node what is running, groups it by Compose project,
@@ -63,6 +63,7 @@ Other
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    overflow: clip;
     border: solid var(--stone);
     border-width: var(--frame) var(--frame) 0;
   }
@@ -96,29 +97,52 @@ Other
     align-self: end;
   }
   .container > .room {
+    container-type: inline-size;
     background: var(--lamp);
     color: var(--lamp-ink);
     min-height: clamp(13rem, 24vw, 26rem);
     align-content: space-between;
     padding-bottom: clamp(1rem, 2.2vw, 2rem);
   }
+  /* The name is 4.4em wide: it follows the room, so the frame never cuts it. */
   .container .name {
-    font-size: clamp(2.25rem, 4.7vw, 6.5rem);
+    font-size: min(clamp(2.25rem, 4.7vw, 6.5rem), 21cqi);
   }
   .leaf {
     position: absolute;
     inset: 0;
     background: var(--door);
-    transform: scaleX(0.035);
-    transform-origin: 0 50%;
+    /* What stays in sight of an open leaf is narrower than the room's padding. */
+    transform: translateX(calc(0.5rem - 100%));
     transition: transform 1100ms var(--ease-in-out);
   }
   .container > .leaf {
     background: #061a17;
     transition-delay: 450ms;
   }
-  :global([data-js]) .rooms:not([data-in]) .leaf {
+  .rooms[data-wait] .leaf {
     transform: none;
+  }
+  /* Where the browser can, the doors follow the scroll instead, both ways. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .door {
+        view-timeline: --door;
+      }
+      .leaf {
+        transition: none;
+        animation-name: open;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --door;
+        animation-range: cover 15vh cover 60vh;
+      }
+    }
+  }
+  @keyframes open {
+    from {
+      transform: none;
+    }
   }
   @media (min-width: 60rem) {
     .rooms {

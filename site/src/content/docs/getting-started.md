@@ -21,13 +21,13 @@ Some features need more:
 
 ## Install
 
-Each [release](https://github.com/YounesAmalou/Portico/releases/latest) has packages for x86_64 and aarch64, static Linux binaries, macOS binaries and Windows zips. The [install section](/#install) of the front page picks the file for your system and gives you the commands to copy.
-
-With Rust 1.88 or newer you can build the published crate instead. It is called `portico-ssh` and installs the `portico` command:
+With Rust 1.88 or newer, build the published crate. It is called `portico-ssh` and installs the `portico` command:
 
 ```sh
 cargo install portico-ssh
 ```
+
+Without Rust, take a file of the latest [release](https://github.com/YounesAmalou/Portico/releases/latest): packages for x86_64 and aarch64, static Linux binaries, macOS binaries and Windows zips. The [install section](/#install) of the front page picks the one for your system and gives you the commands to copy.
 
 Or build a checkout:
 

@@ -266,6 +266,15 @@ const actions = [
   [data-open] .leaf {
     transform: scaleX(0.09);
   }
+  /* The running tunnel's door opens as the page does. */
+  @starting-style {
+    [data-open] .leaf {
+      transform: none;
+    }
+    [data-open] .light {
+      transform: scaleY(0);
+    }
+  }
   /* The light an open door throws on the floor. */
   .light {
     position: absolute;
@@ -352,7 +361,10 @@ const actions = [
     background: light-dark(#fafcf7, #28524b);
     font: 600 var(--small) / 1.2 var(--text);
     text-align: left;
-    transition: transform 140ms var(--ease-out);
+    transition:
+      transform 140ms var(--ease-out),
+      background-color 180ms,
+      color 180ms;
   }
   .controls :global(.key) {
     min-width: 2.75rem;

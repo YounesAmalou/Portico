@@ -8,6 +8,7 @@ import { defineHastPlugin } from 'satteri';
 const SITE_URL = 'https://younesamalou.github.io/Portico/';
 
 const { origin, pathname } = new URL(process.env.SITE_URL ?? SITE_URL);
+const base = pathname.replace(/\/$/, '');
 const version = /^version = "(.+)"/m.exec(readFileSync('../Cargo.toml', 'utf8'))![1]!;
 
 /** Pages link each other as `/docs/hosts/`; this adds the path the site is served under. */
@@ -17,7 +18,7 @@ const links = defineHastPlugin({
     filter: ['a'],
     visit(node, ctx) {
       const href = String(node.properties.href ?? '');
-      if (href.startsWith('/')) ctx.setProperty(node, 'href', pathname.replace(/\/$/, '') + href);
+      if (href.startsWith('/')) ctx.setProperty(node, 'href', base + href);
     },
   },
 });
@@ -79,8 +80,7 @@ const blocks = defineHastPlugin({
 
 export default defineConfig({
   site: origin,
-  base: pathname,
-  trailingSlash: 'always',
+  base,
   integrations: [sitemap()],
   // The default, 'jsx', drops the space between a word and a tag on the next line.
   compressHTML: true,

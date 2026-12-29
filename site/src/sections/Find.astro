@@ -6,7 +6,7 @@ const query = 'prdb';
 ---
 
 <section class="find wrap" aria-labelledby="find">
-  <div class="text">
+  <div class="text" data-rise>
     <h2 id="find">Type four letters, land on the host</h2>
     <p>
       The letters only have to appear in order. Case and accents don’t count, and a space starts
@@ -66,8 +66,6 @@ const query = 'prdb';
   }
   input {
     font: 400 1.5rem / 1 var(--mono);
-  }
-  input {
     width: 100%;
     min-height: 3.5rem;
     padding: 0 1rem;
@@ -151,4 +149,30 @@ const query = 'prdb';
     if (first) result.querySelector('code')!.textContent = `ssh ${first}`;
   }
   input.addEventListener('input', filter);
+
+  // The name is typed when the wall is scrolled to, unless the visitor gets there first.
+  const wall = document.querySelector('.wall')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!still && wall.getBoundingClientRect().top > innerHeight) {
+    const word = input.value;
+    input.value = '';
+    // Emptied out of sight, so without the letters fading.
+    wall.setAttribute('data-wait', '');
+    filter();
+    const watch = new IntersectionObserver(
+      async ([entry]) => {
+        if (!entry!.isIntersecting) return;
+        watch.disconnect();
+        wall.removeAttribute('data-wait');
+        for (let n = 1; n <= word.length; n++) {
+          await new Promise((done) => setTimeout(done, 170));
+          if (document.activeElement === input) return;
+          input.value = word.slice(0, n);
+          filter();
+        }
+      },
+      { rootMargin: '0px 0px -30%' },
+    );
+    watch.observe(wall);
+  }
 </script>
