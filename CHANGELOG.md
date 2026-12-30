@@ -7,6 +7,12 @@ may contain breaking changes.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29
+
+### Fixed
+
+- Show the Portico logo in the Omarchy bar ([#118](https://github.com/YounesAmalou/Portico/pull/118))
+
 ## [0.10.0] - 2026-12-29
 
 ### Added
